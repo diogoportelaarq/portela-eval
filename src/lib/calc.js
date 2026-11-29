@@ -286,7 +286,7 @@ export function fundamentacao({ im, padrao, usados, n, cfg = {} }) {
   const g3 = !L.length ? 0 : L.every((s) => chars(s) && s.vistoriado) ? 3 : L.every(chars) ? 2 : L.every(fatorChars) ? 1 : 0;
   const nVist = L.filter((s) => s.vistoriado).length;
   itens.push({ n: 3, nome: 'Identificação dos dados de mercado', grau: g3,
-    crit: { 3: 'Todas as características analisadas, com foto e características observadas pelo autor do laudo', 2: 'Todas as características dos dados analisadas', 1: 'Dados correspondentes aos fatores utilizados' },
+    crit: { 3: 'Todas as características analisadas, com foto e características observadas pelo avaliador', 2: 'Todas as características dos dados analisadas', 1: 'Dados correspondentes aos fatores utilizados' },
     obs: `${L.filter(chars).length}/${L.length} com todas as características; ${nVist}/${L.length} vistoriados/fotografados pelo avaliador.` });
 
   // Item 4 — Intervalo admissível de ajuste para o conjunto de fatores

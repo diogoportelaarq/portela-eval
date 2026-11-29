@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Cloud, LogIn, LogOut, FolderOpen, ClipboardList, Layers, Camera, BarChart3, FileText, ChevronLeft, ChevronRight, MoreVertical, Download, Upload, RotateCcw, CheckCircle2, AlertTriangle, CloudOff, Info } from 'lucide-react';
-import { CFG_PADRAO, PRESSUPOSTOS_PADRAO, RESPONSAVEL_PADRAO, APP_VERSION } from './lib/constants.js';
+import { CFG_PADRAO, PRESSUPOSTOS_PADRAO, RESPONSAVEL_PADRAO, RESPONSAVEIS_ANTIGOS, APP_VERSION } from './lib/constants.js';
 import { analisar } from './lib/calc.js';
 import { carregarLS, salvarLS, limparLS, fotoGet, fotoPut, fotoDel, fotosClear, idbDisponivel, lsDisponivel, cadPut, cadDel, cadGet, cadTodos } from './lib/storage.js';
 import { resumo, diferencas } from './lib/cadastro.js';
@@ -27,7 +27,7 @@ export function estadoInicial({ demo = true } = {}) {
     id: uid(),
     historico: [],
     imovel: {
-      solicitante: '', finalidade: 'Captação', dataVistoria: hoje(), responsavel: RESPONSAVEL_PADRAO, registro: '', rrt: '', modo: 'dossie',
+      solicitante: '', finalidade: 'Captação', dataVistoria: hoje(), responsavel: RESPONSAVEL_PADRAO, habilitado: '', registro: '', rrt: '', modo: 'dossie',
       regiao: 'barra', micro: demo ? 'peninsula' : '', edificio: '', bloco: '', coluna: '', endereco: '', bairro: 'Barra da Tijuca', cidade: 'Rio de Janeiro/RJ', andar: demo ? '8' : '', unidade: '', iptuRgi: '',
       tipologia: 'Apartamento Tipo', areaPrivativa: demo ? '120' : '', areaTotal: '', idade: '', quartos: demo ? '3' : '', suites: demo ? '1' : '', banheiros: demo ? '2' : '',
       dependencia: 'nao', vagas: demo ? '2' : '', tipoVaga: 'Livres', orientacao: demo ? 'sul' : '', vista: demo ? 'parcial' : '', checklist: {},
@@ -46,6 +46,7 @@ export function estadoInicial({ demo = true } = {}) {
 
 function mesclar(salvo) {
   const base = estadoInicial({ demo: false });
+  if (salvo?.imovel && RESPONSAVEIS_ANTIGOS.includes(String(salvo.imovel.responsavel || '').trim())) salvo = { ...salvo, imovel: { ...salvo.imovel, responsavel: RESPONSAVEL_PADRAO } };
   return {
     ...base, ...salvo,
     imovel: { ...base.imovel, ...(salvo.imovel || {}), checklist: { ...(salvo.imovel?.checklist || {}) } },

@@ -1,6 +1,6 @@
 import React, { forwardRef } from 'react';
 import Historico from './Historico.jsx';
-import { MODOS, PADROES, ORIENTACOES, VISTAS, CHECKLIST, TIPOS_VAGA } from '../lib/constants.js';
+import { MODOS, modoEfetivo, PADROES, ORIENTACOES, VISTAS, CHECKLIST, TIPOS_VAGA } from '../lib/constants.js';
 import { nomeMicro, acharMicro } from '../lib/catalogo.js';
 import { brl, fmt0, fmt2, fmt3, pct1, num, money, ok, dataBR, extenso, semaforoCV } from '../lib/calc.js';
 
@@ -40,8 +40,8 @@ export function ressalvas(state, A) {
 const Laudo = forwardRef(function Laudo({ state, analise: A }, ref) {
   const im = state.imovel;
   const P = PADROES.find((p) => p.n === Number(state.padrao));
-  const modo = im.modo === 'laudo' ? 'laudo' : 'dossie';
-  const titulo = modo === 'laudo' ? 'LAUDO TÉCNICO DE AVALIAÇÃO DE MERCADO' : 'DOSSIÊ TÉCNICO DE AVALIAÇÃO MERCADOLÓGICA';
+  const modo = modoEfetivo(im);
+  const titulo = modo === 'laudo' ? 'LAUDO TÉCNICO DE AVALIAÇÃO DE MERCADO' : 'ESTUDO DE AVALIAÇÃO MERCADOLÓGICA';
   const cod = codigoDoc(state);
   const cond = money(im.condominio), iptu = money(im.iptu);
   const area = num(im.areaPrivativa);
@@ -80,7 +80,8 @@ const Laudo = forwardRef(function Laudo({ state, analise: A }, ref) {
               <div><span className="k">Data da vistoria / referência</span>{dataBR(im.dataVistoria)}</div>
               <div><span className="k">Inscrição IPTU / Matrícula RGI</span>{v(im.iptuRgi)}</div>
               <div><span className="k">Modo de emissão</span>{MODOS[modo]}</div>
-              <div className="full"><span className="k">Responsável técnico / Vistoriador</span>{v(im.responsavel)}{im.registro ? ` — ${im.registro}` : ''}{im.rrt ? ` — RRT ${im.rrt}` : ''}</div>
+              <div className="full"><span className="k">Elaborado por</span>{v(im.responsavel)}</div>
+              {modo === 'laudo' && <div className="full"><span className="k">Responsável técnico habilitado</span>{im.habilitado} — {im.registro}{im.rrt ? ` — RRT/ART ${im.rrt}` : ''}</div>}
             </div>
           </section>
         </div>
@@ -107,7 +108,7 @@ const Laudo = forwardRef(function Laudo({ state, analise: A }, ref) {
         <div className="pdf-block">
           <section>
             <h2>1. OBJETO, FINALIDADE E PRESSUPOSTOS METODOLÓGICOS</h2>
-            <p>O presente {modo === 'laudo' ? 'laudo' : 'dossiê'} tem por objeto a determinação do valor de mercado para venda do imóvel residencial urbano identificado acima, tipologia <b>{im.tipologia}</b>, com área privativa de <b>{fmt2(area)} m²</b>, para fins de <b>{(im.finalidade || '').toLowerCase()}</b>, em conformidade com a <b>ABNT NBR 14.653-1</b> (Avaliação de bens — Procedimentos gerais) e a <b>ABNT NBR 14.653-2</b> (Avaliação de bens — Imóveis urbanos).</p>
+            <p>O presente {modo === 'laudo' ? 'laudo' : 'estudo'} tem por objeto a determinação do valor de mercado para venda do imóvel residencial urbano identificado acima, tipologia <b>{im.tipologia}</b>, com área privativa de <b>{fmt2(area)} m²</b>, para fins de <b>{(im.finalidade || '').toLowerCase()}</b>, em conformidade com a <b>ABNT NBR 14.653-1</b> (Avaliação de bens — Procedimentos gerais) e a <b>ABNT NBR 14.653-2</b> (Avaliação de bens — Imóveis urbanos).</p>
             <p>Adotou-se o <b>Método Comparativo Direto de Dados de Mercado</b>, que identifica o valor de mercado do bem por meio de tratamento técnico dos atributos de elementos comparáveis, constituintes da amostra. Os dados foram tratados por <b>fatores de homogeneização</b> aplicados de forma multiplicativa ao valor unitário bruto (R$/m² de área privativa): VU<sub>hom</sub> = VU<sub>bruto</sub> × F<sub>of</sub> × F<sub>pc</sub> × F<sub>av</sub> × F<sub>vg</sub>{cfg.fatorArea ? <> × F<sub>ar</sub></> : null}, em que F<sub>of</sub> é o fator oferta ({fmt2(num(cfg.fOferta))} para ofertas e 1,00 para transações), F<sub>pc</sub> o fator padrão/conservação (escala de 5 níveis), F<sub>av</sub> {cfg.usarVistaOrient === false ? 'o fator andar (vista e insolação não aplicadas por não serem verificáveis nos dados de mercado; ficam registradas apenas para o avaliando)' : 'o fator andar/vista/insolação'} e F<sub>vg</sub> o fator vagas de garagem (limitadas a {num(cfg.vagaTeto) || '—'} vagas){cfg.fatorArea ? <>, e F<sub>ar</sub> o fator área, (A<sub>elemento</sub> ÷ A<sub>avaliando</sub>)<sup>n</sup>, com n = 1/8 para diferenças de até 30% e 1/4 acima (Abunahman), que corrige a queda do R$/m² com o aumento da área</> : null}; os fatores estão em forma de razão entre o coeficiente do avaliando e o do elemento.</p>
           </section>
         </div>
@@ -262,8 +263,10 @@ const Laudo = forwardRef(function Laudo({ state, analise: A }, ref) {
           <section>
             <p style={{ marginTop: 10 }}>{v(im.cidade)}, {dataBR(im.dataVistoria)}.</p>
             <div className="assin avoid-break">
-              <div><b>{v(im.responsavel)}</b><br />Responsável técnico / Vistoriador{im.registro ? <><br />{im.registro}</> : null}</div>
-              <div><b>Validação — Gerência J. Tavares</b><br />Nome: ______________________<br />Data: ____/____/______</div>
+              <div><b>{v(im.responsavel)}</b><br />Elaborado por (vistoria e análise de mercado)</div>
+              {modo === 'laudo'
+                ? <div><b>{im.habilitado}</b><br />Responsável técnico — {im.registro}{im.rrt ? <><br />RRT/ART {im.rrt}</> : null}</div>
+                : <div><b>Validação — Gerência J. Tavares</b><br />Nome: ______________________<br />Data: ____/____/______</div>}
             </div>
           </section>
         </div>

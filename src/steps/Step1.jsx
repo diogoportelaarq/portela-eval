@@ -3,7 +3,7 @@ import { SeletorLocal, CatalogoModal } from '../components/Localizacao.jsx';
 import { SugestoesEndereco } from '../components/Cadastro.jsx';
 import { FileSignature, MapPin, Ruler, Sun, Wrench, Wallet, Info } from 'lucide-react';
 import { Card, Field, Input, Select, Segmented, Toggle, Stepper, TextArea } from '../components/ui.jsx';
-import { FINALIDADES, MODOS, TIPOLOGIAS, TIPOS_VAGA, ORIENTACOES, VISTAS, CHECKLIST, RESPONSAVEL_PADRAO } from '../lib/constants.js';
+import { FINALIDADES, MODOS, TIPOLOGIAS, TIPOS_VAGA, ORIENTACOES, VISTAS, CHECKLIST, RESPONSAVEL_PADRAO, podeLaudo, modoEfetivo } from '../lib/constants.js';
 import { num, money, brl, fmt2, ok } from '../lib/calc.js';
 
 export default function Step1({ state, setIm, set, cadastro = [], abrirRegistro, registroBase }) {
@@ -26,11 +26,12 @@ export default function Step1({ state, setIm, set, cadastro = [], abrirRegistro,
           <Field label="Solicitante / Proprietário" className="sm:col-span-2"><Input value={im.solicitante} onChange={(v) => setIm('solicitante', v)} placeholder="Nome do solicitante" /></Field>
           <Field label="Finalidade" className="sm:col-span-2"><Segmented value={im.finalidade} onChange={(v) => setIm('finalidade', v)} options={FINALIDADES} small /></Field>
           <Field label="Data da vistoria"><Input type="date" value={im.dataVistoria} onChange={(v) => setIm('dataVistoria', v)} /></Field>
-          <Field label="Responsável técnico"><Input value={im.responsavel} onChange={(v) => setIm('responsavel', v)} placeholder={RESPONSAVEL_PADRAO} /></Field>
-          <Field label="Registro profissional (CAU)" hint="Opcional — recomendado no laudo completo"><Input value={im.registro} onChange={(v) => setIm('registro', v)} placeholder="CAU A000000-0" /></Field>
-          <Field label="RRT nº" hint="Opcional"><Input value={im.rrt} onChange={(v) => setIm('rrt', v)} /></Field>
-          <Field label="Modo de emissão" className="sm:col-span-2">
-            <Segmented value={im.modo} onChange={(v) => setIm('modo', v)} options={[{ id: 'dossie', label: MODOS.dossie }, { id: 'laudo', label: MODOS.laudo }]} />
+          <Field label="Elaborado por (vistoria e análise)" className="sm:col-span-2" hint="Descreva só a formação e o cargo que você tem hoje."><Input value={im.responsavel} onChange={(v) => setIm('responsavel', v)} placeholder={RESPONSAVEL_PADRAO} /></Field>
+          <Field label="Responsável técnico habilitado" hint="Quem assina o laudo, se houver"><Input value={im.habilitado || ''} onChange={(v) => setIm('habilitado', v)} placeholder="Nome do arquiteto, engenheiro ou corretor avaliador" /></Field>
+          <Field label="Registro do responsável" hint="CAU, CREA ou CRECI/CNAI"><Input value={im.registro} onChange={(v) => setIm('registro', v)} placeholder="CAU A000000-0" /></Field>
+          <Field label="RRT / ART nº" hint="Opcional"><Input value={im.rrt} onChange={(v) => setIm('rrt', v)} /></Field>
+          <Field label="Modo de emissão" className="sm:col-span-2" hint={podeLaudo(im) ? undefined : 'O laudo só fica disponível com responsável técnico habilitado e registro preenchidos. Sem isso, o documento sai como estudo mercadológico.'}>
+            <Segmented value={modoEfetivo(im)} onChange={(v) => setIm('modo', v)} options={[{ id: 'dossie', label: MODOS.dossie }, ...(podeLaudo(im) ? [{ id: 'laudo', label: MODOS.laudo }] : [])]} />
           </Field>
         </div>
       </Card>
@@ -64,7 +65,7 @@ export default function Step1({ state, setIm, set, cadastro = [], abrirRegistro,
         </div>
       </Card>
 
-      <Card title="Diagnóstico bioclimático e implantação" icon={Sun} sub="Leitura de arquiteto — entra no fator andar/vista/insolação">
+      <Card title="Diagnóstico bioclimático e implantação" icon={Sun} sub="Leitura arquitetônica — entra no fator andar/vista/insolação">
         <div className="flex flex-col gap-4">
           <Field label="Orientação solar predominante">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">

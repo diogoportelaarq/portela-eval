@@ -167,7 +167,7 @@ const EstudoProprietario = forwardRef(function EstudoProprietario({ state, anali
           <section>
             <h2>NOSSA RECOMENDAÇÃO</h2>
             <p style={{ whiteSpace: 'pre-wrap' }}>{estrategia}</p>
-            <p className="small muted" style={{ marginTop: 8 }}>Este estudo resume a avaliação técnica da J. Tavares e não substitui o laudo de avaliação. Os valores refletem a data de referência e os dados de mercado disponíveis nela.</p>
+            <p className="small muted" style={{ marginTop: 8 }}>Este estudo resume a análise de mercado feita pela J. Tavares e não é um laudo de avaliação. Os valores refletem a data de referência e os dados de mercado disponíveis nela.</p>
             <div className="assin avoid-break" style={{ marginTop: 14 }}>
               <div><b>{v(im.responsavel)}</b><br />J. Tavares</div>
               <div><b>Ciente — Proprietário</b><br />Nome: ______________________<br />Data: ____/____/______</div>

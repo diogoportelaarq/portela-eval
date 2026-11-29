@@ -1,12 +1,14 @@
 export const APP_VERSION = '1.0.0';
 
-export const RESPONSAVEL_PADRAO = 'Diogo Portela — Arquiteto / Consultor J. Tavares';
+export const RESPONSAVEL_PADRAO = 'Diogo Portela — Graduando em Arquitetura e Urbanismo | Consultor Imobiliário J. Tavares';
+// Textos antigos de responsável que atribuíam um título que o autor ainda não tem: trocados ao abrir o registro.
+export const RESPONSAVEIS_ANTIGOS = ['Diogo Portela — Arquiteto / Consultor J. Tavares'];
 
 export const FINALIDADES = ['Captação', 'Estudo de Mercado', 'Avaliação Patrimonial'];
 
 export const MODOS = {
-  dossie: 'Dossiê Técnico para Validação da Gerência J. Tavares',
-  laudo: 'Laudo Completo de Avaliação de Mercado',
+  dossie: 'Estudo mercadológico para validação da gerência J. Tavares',
+  laudo: 'Laudo de avaliação assinado por responsável técnico habilitado',
 };
 
 export const TIPOLOGIAS = ['Apartamento Tipo', 'Cobertura Linear', 'Cobertura Duplex/Triplex', 'Garden', 'Casa em Condomínio'];
@@ -81,3 +83,7 @@ export const PRESSUPOSTOS_PADRAO = [
   'Os dados de mercado são predominantemente ofertas públicas, homogeneizadas pelo fator oferta; o valor estimado refere-se à data da vistoria e às condições de mercado então vigentes.',
   'O imóvel foi considerado livre e desembaraçado de ônus, dívidas ou pendências condominiais e fiscais.',
 ].join('\n');
+
+/** O laudo só pode ser emitido com um responsável técnico habilitado (nome e registro CAU, CREA ou CRECI/CNAI). */
+export const podeLaudo = (im) => !!(String(im?.habilitado || '').trim() && String(im?.registro || '').trim());
+export const modoEfetivo = (im) => (im?.modo === 'laudo' && podeLaudo(im) ? 'laudo' : 'dossie');

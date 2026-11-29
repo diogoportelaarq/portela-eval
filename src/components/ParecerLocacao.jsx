@@ -1,6 +1,6 @@
 import React, { forwardRef } from 'react';
 import Historico from './Historico.jsx';
-import { MODOS, PADROES, ORIENTACOES, VISTAS } from '../lib/constants.js';
+import { MODOS, modoEfetivo, PADROES, ORIENTACOES, VISTAS } from '../lib/constants.js';
 import { nomeMicro, acharMicro } from '../lib/catalogo.js';
 import { brl, fmt0, fmt2, fmt3, pct1, num, money, ok, dataBR, extenso, semaforoCV, calcRentab } from '../lib/calc.js';
 import { codigoDoc, ressalvas } from './Laudo.jsx';
@@ -14,7 +14,7 @@ const sitTxt = { dentro: 'dentro da faixa', abaixo: 'abaixo da faixa', acima: 'a
 const ParecerLocacao = forwardRef(function ParecerLocacao({ state, analiseLoc: L, analise: A }, ref) {
   const im = state.imovel;
   const P = PADROES.find((p) => p.n === Number(state.padrao));
-  const modo = im.modo === 'laudo' ? 'laudo' : 'dossie';
+  const modo = modoEfetivo(im);
   const cod = codigoDoc(state) + '-L';
   const cond = money(im.condominio), iptu = money(im.iptu);
   const area = num(im.areaPrivativa);
@@ -35,7 +35,7 @@ const ParecerLocacao = forwardRef(function ParecerLocacao({ state, analiseLoc: L
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', borderBottom: '2px solid #14181f', paddingBottom: 8, marginBottom: 10, gap: 12 }}>
             <div>
               <div style={{ fontFamily: 'IBM Plex Mono, monospace', fontSize: 10.5, letterSpacing: '.12em', color: '#444' }}>PORTELA EVAL · J. TAVARES</div>
-              <h1>PARECER TÉCNICO DE VALOR LOCATIVO</h1>
+              <h1>{modo === 'laudo' ? 'PARECER TÉCNICO DE VALOR LOCATIVO' : 'ESTUDO MERCADOLÓGICO DE VALOR LOCATIVO'}</h1>
               <div className="muted small">ABNT NBR 14.653-1 e NBR 14.653-2 · Método Comparativo Direto de Dados de Mercado aplicado a locação</div>
             </div>
             <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
@@ -54,7 +54,8 @@ const ParecerLocacao = forwardRef(function ParecerLocacao({ state, analiseLoc: L
               <div><span className="k">Padrão construtivo</span>{P ? `${P.n}/5 — ${P.nome}` : '—'}</div>
               <div><span className="k">Objetivo</span>Valor de mercado para locação (aluguel mensal)</div>
               <div><span className="k">Data de referência</span>{dataBR(im.dataVistoria)}</div>
-              <div className="full"><span className="k">Responsável técnico</span>{v(im.responsavel)}{im.registro ? ` — ${im.registro}` : ''}</div>
+              <div className="full"><span className="k">Elaborado por</span>{v(im.responsavel)}</div>
+              {modo === 'laudo' && <div className="full"><span className="k">Responsável técnico habilitado</span>{im.habilitado} — {im.registro}</div>}
             </div>
           </section>
         </div>
@@ -79,7 +80,7 @@ const ParecerLocacao = forwardRef(function ParecerLocacao({ state, analiseLoc: L
         <div className="pdf-block">
           <section>
             <h2>1. METODOLOGIA</h2>
-            <p>O valor locativo foi estimado pelo <b>Método Comparativo Direto de Dados de Mercado</b>, com amostra própria de imóveis ofertados ou locados, independente da amostra de venda. Cada dado passou pela mesma quarentena e conferência (fonte, área e tipologia) adotadas no laudo de venda. O valor unitário bruto é o aluguel mensal dividido pela área privativa (R$/m²/mês), sem condomínio e IPTU. Aplicaram-se os mesmos fatores de homogeneização do laudo de venda (padrão, {cfg.usarVistaOrient === false ? 'andar' : 'andar/vista/insolação'}, vagas{cfg.fatorArea ? ' e área' : ''}), com fator oferta de locação de {fmt2(num(L.cfg.fOferta))}, por ser a margem de negociação do aluguel em geral menor que a da venda (critério adotado).</p>
+            <p>O valor locativo foi estimado pelo <b>Método Comparativo Direto de Dados de Mercado</b>, com amostra própria de imóveis ofertados ou locados, independente da amostra de venda. Cada dado passou pela mesma quarentena e conferência (fonte, área e tipologia) adotadas na avaliação de venda. O valor unitário bruto é o aluguel mensal dividido pela área privativa (R$/m²/mês), sem condomínio e IPTU. Aplicaram-se os mesmos fatores de homogeneização da avaliação de venda (padrão, {cfg.usarVistaOrient === false ? 'andar' : 'andar/vista/insolação'}, vagas{cfg.fatorArea ? ' e área' : ''}), com fator oferta de locação de {fmt2(num(L.cfg.fOferta))}, por ser a margem de negociação do aluguel em geral menor que a da venda (critério adotado).</p>
             <p><b>Saneamento.</b> Como critério adotado (não exigência literal da norma), foram excluídos iterativamente os valores fora de ±{fmt0(num(cfg.saneamentoPct))}% da média. O campo de arbítrio de ±15% observa a NBR 14.653-2.</p>
           </section>
         </div>
@@ -138,7 +139,7 @@ const ParecerLocacao = forwardRef(function ParecerLocacao({ state, analiseLoc: L
                 <tbody>{R.linhas.map((x) => <tr key={x.id}><td>{x.label}</td><td className="n">{brl(x.alug)}</td><td className="n">{brl(x.venda)}</td><td className="n"><b>{pct1(x.r)}</b></td><td>{sitTxt[x.sit]}</td></tr>)}</tbody>
               </table>
             ) : <p>Sem dados suficientes para o cruzamento.</p>}
-            {R.impl && <p style={{ marginTop: 6 }}>Valor de venda implícito pelo aluguel avaliado, na faixa de referência: <b className="tabnum">{brl(R.impl.de)} a {brl(R.impl.ate)}</b>.{ok(A.res.valorCentral) ? ` O laudo de venda chegou a ${brl(A.res.valorCentral)}${A.res.valorCentral < R.impl.de ? ', abaixo dessa faixa: ou a amostra de venda está deprimida, ou o aluguel está acima do mercado' : A.res.valorCentral > R.impl.ate ? ', acima dessa faixa: ou a amostra de venda está inflada, ou o aluguel está abaixo do mercado' : ', dentro dessa faixa: as duas avaliações são coerentes'}.` : ''}</p>}
+            {R.impl && <p style={{ marginTop: 6 }}>Valor de venda implícito pelo aluguel avaliado, na faixa de referência: <b className="tabnum">{brl(R.impl.de)} a {brl(R.impl.ate)}</b>.{ok(A.res.valorCentral) ? ` A avaliação de venda chegou a ${brl(A.res.valorCentral)}${A.res.valorCentral < R.impl.de ? ', abaixo dessa faixa: ou a amostra de venda está deprimida, ou o aluguel está acima do mercado' : A.res.valorCentral > R.impl.ate ? ', acima dessa faixa: ou a amostra de venda está inflada, ou o aluguel está abaixo do mercado' : ', dentro dessa faixa: as duas avaliações são coerentes'}.` : ''}</p>}
           </section>
         </div>
 
@@ -162,8 +163,10 @@ const ParecerLocacao = forwardRef(function ParecerLocacao({ state, analiseLoc: L
           <section>
             <p style={{ marginTop: 10 }}>{v(im.cidade)}, {dataBR(im.dataVistoria)}.</p>
             <div className="assin avoid-break">
-              <div><b>{v(im.responsavel)}</b><br />Responsável técnico / Vistoriador{im.registro ? <><br />{im.registro}</> : null}</div>
-              <div><b>Validação — Gerência J. Tavares</b><br />Nome: ______________________<br />Data: ____/____/______</div>
+              <div><b>{v(im.responsavel)}</b><br />Elaborado por (vistoria e análise de mercado)</div>
+              {modo === 'laudo'
+                ? <div><b>{im.habilitado}</b><br />Responsável técnico — {im.registro}{im.rrt ? <><br />RRT/ART {im.rrt}</> : null}</div>
+                : <div><b>Validação — Gerência J. Tavares</b><br />Nome: ______________________<br />Data: ____/____/______</div>}
             </div>
           </section>
         </div>
