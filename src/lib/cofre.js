@@ -9,18 +9,24 @@ async function chave(senha, salt, iter) {
 }
 
 export async function baixarCofre() {
-  const r = await fetch(URL_DADOS + '?t=' + Date.now(), { cache: 'no-store' });
+  let r;
+  try { r = await fetch(URL_DADOS + '?t=' + Date.now(), { cache: 'no-store' }); }
+  catch { throw new Error('Não consegui baixar os dados. Abra o app pelo link diogoportelaarq.github.io/portela-eval (dentro do Claude o download é bloqueado).'); }
   if (!r.ok) throw new Error('Arquivo de dados não encontrado no site (' + r.status + ').');
   return r.json();
 }
 
+// Teclado de celular costuma pôr maiúscula, espaço ou trocar o hífen por travessão: normaliza antes de testar.
+export const normalizarSenha = (s) => String(s || '').normalize('NFKC').toLowerCase().replace(/[\u2010-\u2015\u2212]/g, '-').replace(/\s+/g, '');
+
 export async function abrirCofre(cofre, senha) {
+  senha = normalizarSenha(senha);
   const k = await chave(senha, b64d(cofre.salt), cofre.iter);
   let claro;
   try {
     claro = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(cofre.iv) }, k, b64d(cofre.ct));
   } catch {
-    throw new Error('Senha incorreta.');
+    throw new Error('Senha incorreta. Digite as três palavras e o número, separados por hífen.');
   }
   return JSON.parse(new TextDecoder().decode(claro));
 }

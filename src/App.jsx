@@ -473,7 +473,7 @@ export default function App() {
           <Button icon={Download} variant="primary" className="justify-start" onClick={() => setGitOpen((v) => !v)}>Carregar dados salvos no git (senha)</Button>
           {gitOpen && (
             <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); gitSenha && carregarDoGit(gitSenha.trim()); }}>
-              <input type="password" autoComplete="current-password" value={gitSenha} onChange={(e) => setGitSenha(e.target.value)} placeholder="Senha dos dados" className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <input type="text" autoComplete="off" value={gitSenha} onChange={(e) => setGitSenha(e.target.value)} placeholder="Senha dos dados" autoCapitalize="none" autoCorrect="off" spellCheck={false} className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
               <Button type="submit" disabled={gitBusy || !gitSenha}>{gitBusy ? 'Abrindo…' : 'Abrir'}</Button>
             </form>
           )}
