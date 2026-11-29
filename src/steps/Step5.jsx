@@ -2,6 +2,8 @@ import React, { useRef, useState } from 'react';
 import { Archive, Printer, MessageCircle, RotateCcw, FileDown, Loader2, Copy, ChevronDown, AlertTriangle, ExternalLink } from 'lucide-react';
 import Laudo, { codigoDoc, ressalvas } from '../components/Laudo.jsx';
 import ParecerLocacao from '../components/ParecerLocacao.jsx';
+import EstudoProprietario, { ESTRATEGIA_PADRAO } from '../components/EstudoProprietario.jsx';
+import Anuncio from '../components/Anuncio.jsx';
 import { Card, Button, Field, TextArea, Modal, Segmented, cx } from '../components/ui.jsx';
 import { PADROES, ORIENTACOES, VISTAS, MODOS } from '../lib/constants.js';
 import { brl, fmt0, fmt2, pct1, num, money, ok, dataBR, calcRentab } from '../lib/calc.js';
@@ -78,7 +80,7 @@ export function resumoLocacao(state, L, A) {
 
 export default function Step5({ state, set, analise: A, analiseLoc: L, avisar, setConfirmar, abrirLancar, registroBase }) {
   const laudoRef = useRef();
-  const doc = state.cfg.docAtivo === 'locacao' ? 'locacao' : 'venda';
+  const doc = ['locacao', 'proprietario', 'anuncio'].includes(state.cfg.docAtivo) ? state.cfg.docAtivo : 'venda';
   const setDoc = (v) => set((s) => ({ ...s, cfg: { ...s.cfg, docAtivo: v } }));
   const stateV = { ...state, amostras: A.amostras };
   const [pdf, setPdf] = useState(null);
@@ -87,13 +89,13 @@ export default function Step5({ state, set, analise: A, analiseLoc: L, avisar, s
   const texto = doc === 'locacao' ? resumoLocacao(state, L, A) : resumoWhatsApp(stateV, A);
   const im = state.imovel;
 
-  const nomeArq = `${doc === 'locacao' ? 'Parecer_Locacao' : im.modo === 'laudo' ? 'Laudo' : 'Dossie'}_${(im.edificio || 'Imovel').replace(/[^\wÀ-ſ-]+/g, '_').slice(0, 40)}_${(im.dataVistoria || '').replace(/-/g, '')}.pdf`;
+  const nomeArq = `${doc === 'proprietario' ? 'Estudo_Proprietario' : doc === 'locacao' ? 'Parecer_Locacao' : im.modo === 'laudo' ? 'Laudo' : 'Dossie'}_${(im.edificio || 'Imovel').replace(/[^\wÀ-ſ-]+/g, '_').slice(0, 40)}_${(im.dataVistoria || '').replace(/-/g, '')}.pdf`;
 
   const baixarPDF = async () => {
     if (!laudoRef.current) return;
     setPdf({ i: 0, n: 1 });
     try {
-      const blob = await gerarPDF(laudoRef.current, { titulo: `PORTELA EVAL · ${codigoDoc(state)}${doc === 'locacao' ? '-L' : ''} · ${im.edificio || ''}`, onProgress: (i, n) => setPdf({ i, n }) });
+      const blob = await gerarPDF(laudoRef.current, { titulo: `PORTELA EVAL · ${codigoDoc(state)}${doc === 'locacao' ? '-L' : doc === 'proprietario' ? '-P' : ''} · ${im.edificio || ''}`, onProgress: (i, n) => setPdf({ i, n }) });
       const r = await salvarArquivo(nomeArq, blob, 'application/pdf');
       avisar(r.ok ? 'PDF gerado.' : r.msg || 'Não foi possível salvar o PDF.', r.ok ? 'ok' : 'aviso', 5000);
     } catch (e) {
@@ -110,13 +112,15 @@ export default function Step5({ state, set, analise: A, analiseLoc: L, avisar, s
   return (
     <div className="flex flex-col gap-3">
       <div className="no-print flex flex-col gap-3">
-        <Card title="Documento" sub="O laudo de venda e o parecer de locação são emitidos separadamente">
-          <Segmented value={doc} onChange={setDoc} options={[{ id: 'venda', label: 'Laudo de venda' }, { id: 'locacao', label: 'Parecer de locação' }]} />
+        <Card title="Documento" sub="O laudo de venda e o parecer de locação são emitidos separadamente. O estudo do proprietário e o anúncio saem da mesma avaliação.">
+          <Segmented value={doc} onChange={setDoc} options={[{ id: 'venda', label: 'Laudo de venda' }, { id: 'locacao', label: 'Parecer de locação' }, { id: 'proprietario', label: 'Estudo p/ proprietário' }, { id: 'anuncio', label: 'Texto de anúncio' }]} />
         </Card>
+        {doc === 'anuncio' && <Anuncio state={state} set={set} analise={A} analiseLoc={L} avisar={avisar} />}
+        {doc !== 'anuncio' && <>
         <Card>
           <div className="flex flex-col gap-2 pt-3">
             <Button variant="primary" icon={pdf ? Loader2 : Printer} className={cx('h-12', pdf && '[&>svg]:animate-spin')} onClick={imprimir} disabled={!!pdf}>
-              {pdf ? `Gerando PDF… bloco ${pdf.i} de ${pdf.n}` : (doc === 'locacao' ? 'Imprimir / Salvar Parecer de Locação em PDF' : 'Imprimir / Salvar Laudo em PDF')}
+              {pdf ? `Gerando PDF… bloco ${pdf.i} de ${pdf.n}` : (doc === 'locacao' ? 'Imprimir / Salvar Parecer de Locação em PDF' : doc === 'proprietario' ? 'Imprimir / Salvar Estudo do Proprietário em PDF' : 'Imprimir / Salvar Laudo em PDF')}
             </Button>
             {!emIframe && <Button icon={FileDown} onClick={baixarPDF} disabled={!!pdf}>Baixar PDF direto (sem diálogo de impressão)</Button>}
             <Button variant="success" icon={MessageCircle} onClick={() => setWa(true)}>Copiar Resumo Técnico para WhatsApp (Gerência)</Button>
@@ -127,13 +131,14 @@ export default function Step5({ state, set, analise: A, analiseLoc: L, avisar, s
           </div>
         </Card>
 
-        {(doc === 'locacao' ? L : A).contagem.pendentes > 0 && (
+        {doc !== 'proprietario' && (doc === 'locacao' ? L : A).contagem.pendentes > 0 && (
           <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[13px] text-amber-900 flex gap-2"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />{(doc === 'locacao' ? L : A).contagem.pendentes} dado(s) ainda pendentes de conferência não entram no laudo.</div>
         )}
 
         <Card title="Observações e pressupostos do laudo" right={<button type="button" className="text-acc text-[13px] font-medium flex items-center gap-1 h-8" onClick={() => setEdit(!edit)}>{edit ? 'Ocultar' : 'Editar'}<ChevronDown className={cx('w-4 h-4 transition', edit && 'rotate-180')} /></button>}>
           {edit ? (
             <div className="flex flex-col gap-3">
+              <Field label="Recomendação do estudo para o proprietário" hint="Em branco, o estudo usa o texto padrão sobre anúncio único e exclusividade."><TextArea rows={5} value={state.conclusao.obsProprietario || ''} onChange={(x) => set((s) => ({ ...s, conclusao: { ...s.conclusao, obsProprietario: x } }))} placeholder={ESTRATEGIA_PADRAO} /></Field>
               <Field label="Observações do parecer de locação"><TextArea rows={3} value={state.conclusao.obsLocacao || ''} onChange={(v) => set((s) => ({ ...s, conclusao: { ...s.conclusao, obsLocacao: v } }))} placeholder="Ex.: mobília incluída, primeira locação, garantias exigidas…" /></Field>
               <Field label="Observações técnicas do laudo de venda"><TextArea rows={4} value={state.conclusao.observacoes} onChange={(v) => set((s) => ({ ...s, conclusao: { ...s.conclusao, observacoes: v } }))} placeholder="Justificativas, valor adotado dentro do campo de arbítrio, recomendações…" /></Field>
               <Field label="Pressupostos e ressalvas (um por linha)"><TextArea rows={6} value={state.conclusao.pressupostos} onChange={(v) => set((s) => ({ ...s, conclusao: { ...s.conclusao, pressupostos: v } }))} /></Field>
@@ -141,11 +146,12 @@ export default function Step5({ state, set, analise: A, analiseLoc: L, avisar, s
           ) : <p className="text-[12.5px] text-slate-500">{state.conclusao.observacoes ? state.conclusao.observacoes.slice(0, 140) + (state.conclusao.observacoes.length > 140 ? '…' : '') : 'Sem observações. Toque em Editar para incluir.'}</p>}
         </Card>
         <div className="text-[12px] font-mono text-slate-500 px-1">PRÉ-VISUALIZAÇÃO DO DOCUMENTO A4</div>
+        </>}
       </div>
 
-      <div className="rounded-xl overflow-hidden border border-line shadow-sm bg-white print:border-0 print:shadow-none print:rounded-none">
-        {doc === 'locacao' ? <ParecerLocacao ref={laudoRef} state={state} analise={A} analiseLoc={L} /> : <Laudo ref={laudoRef} state={stateV} analise={A} />}
-      </div>
+      {doc !== 'anuncio' && <div className="rounded-xl overflow-hidden border border-line shadow-sm bg-white print:border-0 print:shadow-none print:rounded-none">
+        {doc === 'locacao' ? <ParecerLocacao ref={laudoRef} state={state} analise={A} analiseLoc={L} /> : doc === 'proprietario' ? <EstudoProprietario ref={laudoRef} state={state} analise={A} analiseLoc={L} /> : <Laudo ref={laudoRef} state={stateV} analise={A} />}
+      </div>}
 
       <Modal open={wa} onClose={() => setWa(false)} title="Resumo técnico para WhatsApp"
         footer={<>
