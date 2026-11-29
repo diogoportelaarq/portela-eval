@@ -1,6 +1,22 @@
 // Gera PDF A4 bloco a bloco (cada .pdf-block é rasterizado separadamente — seguro para o limite de canvas do iPhone).
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));
 
+// Procura, de baixo para cima, uma faixa horizontal toda branca (espaço entre linhas/parágrafos) onde cortar o bloco.
+function acharCorte(canvas, maxRow, minRow) {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const w = canvas.width;
+  const RUN = 8;
+  let run = 0;
+  for (let y = Math.min(maxRow, canvas.height - 1); y >= minRow; y--) {
+    const d = ctx.getImageData(0, y, w, 1).data;
+    let branco = true;
+    for (let i = 0; i < d.length; i += 4) if (d[i] < 240 || d[i + 1] < 240 || d[i + 2] < 240) { branco = false; break; }
+    run = branco ? run + 1 : 0;
+    if (run >= RUN) return y + Math.floor(RUN / 2);
+  }
+  return -1;
+}
+
 export async function gerarPDF(root, { titulo = 'Laudo', onProgress } = {}) {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')]);
   root.classList.add('pdf-mode');
@@ -21,6 +37,27 @@ export async function gerarPDF(root, { titulo = 'Laudo', onProgress } = {}) {
       if (!canvas.width || !canvas.height) continue;
       const pxPorMm = canvas.width / W;
       const hmm = canvas.height / pxPorMm;
+      const divisivel = !b.querySelector('img, svg, canvas, table') && b.dataset.keep !== 'true';
+      const disp0 = BOTTOM - y;
+      if (hmm <= BOTTOM - TOP && y + hmm > BOTTOM && divisivel && disp0 >= 35) {
+        // bloco de texto que não cabe no resto da página: corta num espaço entre linhas em vez de deixar a página meio vazia
+        const corte = acharCorte(canvas, Math.floor(disp0 * pxPorMm), Math.floor(disp0 * pxPorMm * 0.35));
+        if (corte > 0) {
+          const partes = [[0, corte], [corte, canvas.height]];
+          for (const [a, z] of partes) {
+            const c = document.createElement('canvas');
+            c.width = canvas.width; c.height = z - a;
+            c.getContext('2d').drawImage(canvas, 0, a, canvas.width, z - a, 0, 0, canvas.width, z - a);
+            const h = (z - a) / pxPorMm;
+            if (y + h > BOTTOM + 0.5) { pdf.addPage(); y = TOP; }
+            pdf.addImage(c.toDataURL('image/jpeg', 0.9), 'JPEG', M, y, W, h, undefined, 'FAST');
+            c.width = c.height = 0;
+            y += h + (a === 0 ? 0 : GAP);
+          }
+          canvas.width = canvas.height = 0;
+          continue;
+        }
+      }
       if (hmm <= BOTTOM - TOP) {
         if (y + hmm > BOTTOM) {
           pdf.addPage();

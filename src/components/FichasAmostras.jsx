@@ -14,7 +14,7 @@ export default function FichasAmostras({ titulo, linhas, idxDe, usadosIds, loc, 
   if (!linhas.length) return null;
   return (
     <>
-      {chunk(linhas, 2).map((par, gi) => (
+      {chunk(linhas, 1).map((par, gi) => (
         <div className="pdf-block" key={'ficha' + gi} data-break={gi === 0 ? 'before' : undefined}>
           {gi === 0 && (
             <>

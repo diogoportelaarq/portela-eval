@@ -117,7 +117,6 @@ const Laudo = forwardRef(function Laudo({ state, analise: A }, ref) {
             <p>Adotou-se o <b>Método Comparativo Direto de Dados de Mercado</b>, que identifica o valor de mercado do bem por meio de tratamento técnico dos atributos de elementos comparáveis, constituintes da amostra. Os dados foram tratados por <b>fatores de homogeneização</b> aplicados de forma multiplicativa ao valor unitário bruto (R$/m² de área privativa): VU<sub>hom</sub> = VU<sub>bruto</sub> × F<sub>of</sub> × F<sub>pc</sub> × F<sub>av</sub> × F<sub>vg</sub>{cfg.fatorArea ? <> × F<sub>ar</sub></> : null}, em que F<sub>of</sub> é o fator oferta ({fmt2(num(cfg.fOferta))} para ofertas e 1,00 para transações), F<sub>pc</sub> o fator padrão/conservação (escala de 5 níveis), F<sub>av</sub> {cfg.usarVistaOrient === false ? 'o fator andar (vista e insolação não aplicadas por não serem verificáveis nos dados de mercado; ficam registradas apenas para o avaliando)' : 'o fator andar/vista/insolação'} e F<sub>vg</sub> o fator vagas de garagem (limitadas a {num(cfg.vagaTeto) || '—'} vagas){cfg.fatorArea ? <>, e F<sub>ar</sub> o fator área, (A<sub>elemento</sub> ÷ A<sub>avaliando</sub>)<sup>n</sup>, com n = 1/8 para diferenças de até 30% e 1/4 acima (Abunahman), que corrige a queda do R$/m² com o aumento da área</> : null}; os fatores estão em forma de razão entre o coeficiente do avaliando e o do elemento.</p>
           </section>
         </div>
-        <Metodologia A={A} area={area} loc={false} cfg={cfg} tipologia={im.tipologia} bairro={im.bairro || 'na região'} />
         <div className="pdf-block">
           <section>
             <p><b>Auditoria amostral.</b> Cada dado coletado permaneceu em quarentena até conferência individual de três requisitos: (i) fonte/registro verificado; (ii) área privativa real confirmada, sem somar vagas ou varandas não averbadas; (iii) tipologia compatível e padrão confirmado. Foram aplicados detectores automáticos de anúncios duplicados (mesmo edifício, área ±2 m² e mesmo andar ou valor ±5%), de erro de digitação (valor unitário acima de 1,5× ou abaixo de 0,5× a mediana) e de incompatibilidade tipológica. Somente dados aprovados integram o cálculo.</p>
@@ -129,6 +128,8 @@ const Laudo = forwardRef(function Laudo({ state, analise: A }, ref) {
             </ul>
           </section>
         </div>
+
+        <Metodologia A={A} area={area} loc={false} cfg={cfg} tipologia={im.tipologia} bairro={im.bairro || 'na região'} />
 
         {/* 2. DIAGNÓSTICO DA VISTORIA */}
         <div className="pdf-block">
