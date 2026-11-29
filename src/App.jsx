@@ -4,6 +4,7 @@ import { CFG_PADRAO, PRESSUPOSTOS_PADRAO, RESPONSAVEL_PADRAO, RESPONSAVEIS_ANTIG
 import { analisar } from './lib/calc.js';
 import { carregarLS, salvarLS, limparLS, fotoGet, fotoPut, fotoDel, fotosClear, idbDisponivel, lsDisponivel, cadPut, cadDel, cadGet, cadTodos } from './lib/storage.js';
 import { resumo, diferencas } from './lib/cadastro.js';
+import { baixarCofre, abrirCofre } from './lib/cofre.js';
 import { CadastroModal, LancarModal, LoginModal } from './components/Cadastro.jsx';
 import { nuvemConfigurada, sessaoAtual, aoMudarSessao, entrar, sair, listarNuvem, enviarRegistro, baixarRegistro, excluirNuvem, Conflito } from './lib/nuvem.js';
 import { salvarArquivo } from './lib/platform.js';
@@ -339,10 +340,7 @@ export default function App() {
     setMenu(false);
   };
   const importarRef = useRef();
-  const importarBackup = async (file) => {
-    try {
-      const txt = await file.text();
-      const j = JSON.parse(txt);
+  const aplicarBackup = async (j, origem = 'Backup restaurado') => {
       const st = mesclar(j.estado || j);
       let nCad = 0;
       if (Array.isArray(j.cadastro)) for (const r of j.cadastro) if (r && r.id) { await cadPut(r.id, r).catch(() => {}); nCad++; }
@@ -351,7 +349,37 @@ export default function App() {
       for (const f of st.fotos) if (f.data) await fotoPut(f.id, f.data).catch(() => {});
       setState(st);
       setRegistroBase(await cadGet(st.id));
-      avisar(`Backup restaurado: ${st.amostras.length} amostras, ${st.fotos.length} fotos${nCad ? `, ${nCad} imóvel(is) no cadastro` : ''}.`);
+      avisar(`${origem}: ${st.amostras.length} amostras, ${st.fotos.length} fotos${nCad ? `, ${nCad} imóvel(is) no cadastro` : ''}.`);
+  };
+  const [gitOpen, setGitOpen] = useState(false);
+  const [gitSenha, setGitSenha] = useState('');
+  const [gitBusy, setGitBusy] = useState(false);
+  const carregarDoGit = async (senha, silencioso = false) => {
+    setGitBusy(true);
+    try {
+      const cofre = await baixarCofre();
+      const j = await abrirCofre(cofre, senha);
+      try { localStorage.setItem('pe-git-senha', senha); localStorage.setItem('pe-git-versao', cofre.geradoEm || ''); } catch {}
+      await aplicarBackup(j, 'Dados carregados do git');
+      setGitOpen(false); setMenu(false);
+    } catch (e) {
+      if (!silencioso) avisar(e.message || 'Falha ao carregar os dados do git.', 'erro', 6000);
+      if (/Senha/.test(e.message || '')) try { localStorage.removeItem('pe-git-senha'); } catch {}
+    }
+    setGitBusy(false);
+  };
+  // Ao abrir o app: se a senha já foi usada neste aparelho e há versão mais nova dos dados no site, carrega sozinho.
+  useEffect(() => {
+    let senha = null, versao = '';
+    try { senha = localStorage.getItem('pe-git-senha'); versao = localStorage.getItem('pe-git-versao') || ''; } catch {}
+    if (!senha) return;
+    baixarCofre().then((c) => { if ((c.geradoEm || '') > versao) setTimeout(() => carregarDoGit(senha, true), 1500); }).catch(() => {});
+  }, []);
+  const importarBackup = async (file) => {
+    try {
+      const txt = await file.text();
+      const j = JSON.parse(txt);
+      await aplicarBackup(j);
     } catch {
       avisar('Arquivo de backup inválido.', 'erro');
     }
@@ -442,6 +470,13 @@ export default function App() {
             ? <Button icon={LogOut} className="justify-start" onClick={async () => { await sair(); setMenu(false); avisar('Você saiu da nuvem. O cadastro local continua no aparelho.'); }}>Sair da nuvem ({sessao.user?.email})</Button>
             : <Button icon={LogIn} variant="primary" className="justify-start" onClick={() => { setMenu(false); setLoginOpen(true); }}>Entrar na nuvem (sincronizar cadastro)</Button>)}
           <Button icon={Download} className="justify-start" onClick={exportarBackup}>Exportar backup completo (cadastro + fotos)</Button>
+          <Button icon={Download} variant="primary" className="justify-start" onClick={() => setGitOpen((v) => !v)}>Carregar dados salvos no git (senha)</Button>
+          {gitOpen && (
+            <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); gitSenha && carregarDoGit(gitSenha.trim()); }}>
+              <input type="password" autoComplete="current-password" value={gitSenha} onChange={(e) => setGitSenha(e.target.value)} placeholder="Senha dos dados" className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <Button type="submit" disabled={gitBusy || !gitSenha}>{gitBusy ? 'Abrindo…' : 'Abrir'}</Button>
+            </form>
+          )}
           <Button icon={Upload} className="justify-start" onClick={() => importarRef.current?.click()}>Restaurar backup…</Button>
           <input ref={importarRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => e.target.files[0] && importarBackup(e.target.files[0])} />
           <Button icon={RotateCcw} variant="danger" className="justify-start" onClick={() => setConfirmar({ titulo: 'Nova Vistoria / Limpar', texto: 'Apaga a vistoria em andamento (dados, amostras e fotos) sem lançar no cadastro. Os imóveis já lançados continuam no cadastro.', acao: novaVistoria, rotulo: 'Apagar e começar' })}>Nova Vistoria / Limpar</Button>
