@@ -1,0 +1,77 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; }
+html, body { background: #eef1f5; color: #14181f; -webkit-text-size-adjust: 100%; }
+body { font-family: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; overflow-x: clip; }
+input, select, textarea { font-size: 16px; } /* evita zoom automático do iOS */
+button { -webkit-tap-highlight-color: transparent; }
+.safe-top { padding-top: env(safe-area-inset-top); }
+.safe-bottom { padding-bottom: calc(env(safe-area-inset-bottom) + 0px); }
+.pb-nav { padding-bottom: calc(env(safe-area-inset-bottom) + 96px); }
+.tabnum { font-variant-numeric: tabular-nums; }
+.grid-paper { background-image: linear-gradient(#e3e8ef 1px, transparent 1px), linear-gradient(90deg, #e3e8ef 1px, transparent 1px); background-size: 24px 24px; }
+@media (prefers-reduced-motion: no-preference) { .fade-in { animation: fade .18s ease-out; } }
+@keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* ---------- LAUDO (documento formal) ---------- */
+.laudo { background: #fff; color: #111; font-family: 'IBM Plex Sans', Arial, Helvetica, sans-serif; font-size: 12.5px; line-height: 1.5; }
+.laudo-sheet { max-width: 794px; margin: 0 auto; padding: 28px 22px; }
+.laudo h1 { font-size: 19px; line-height: 1.2; font-weight: 700; letter-spacing: .01em; margin: 0; }
+.laudo h2 { font-size: 13.5px; font-weight: 700; margin: 0 0 8px; padding: 5px 8px; background: #14181f; color: #fff; }
+.laudo h3 { font-size: 12.5px; font-weight: 700; margin: 10px 0 4px; }
+.laudo p { margin: 0 0 7px; text-align: justify; hyphens: auto; }
+.laudo section { margin-bottom: 14px; }
+.laudo .kv { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid #bfc6cf; border-left: 1px solid #bfc6cf; }
+.laudo .kv > div { border-right: 1px solid #bfc6cf; border-bottom: 1px solid #bfc6cf; padding: 4px 7px; }
+.laudo .kv .k { display: block; font-size: 9.5px; text-transform: uppercase; color: #555; letter-spacing: .03em; }
+.laudo .kv .full { grid-column: 1 / -1; }
+.laudo table { width: 100%; border-collapse: collapse; font-size: 10px; }
+.laudo th, .laudo td { border: 1px solid #bfc6cf; padding: 3px 4px; vertical-align: top; }
+.laudo th { background: #eef1f5; font-weight: 600; text-align: center; }
+.laudo td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.laudo .tbl-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.laudo .destaque { border: 2px solid #14181f; padding: 12px; }
+.laudo .faixa { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center; border: 1px solid #bfc6cf; }
+.laudo .faixa > div { padding: 8px 4px; border-right: 1px solid #bfc6cf; }
+.laudo .faixa > div:last-child { border-right: 0; }
+.laudo .faixa .central { background: #14181f; color: #fff; }
+.laudo .foto-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.laudo .foto-card { border: 1px solid #bfc6cf; padding: 6px; break-inside: avoid; }
+.laudo .foto-card img { width: 100%; height: 230px; object-fit: cover; display: block; background: #f3f4f6; }
+.laudo .assin { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 36px; }
+.laudo .assin > div { border-top: 1px solid #111; padding-top: 5px; text-align: center; font-size: 11px; }
+.laudo .muted { color: #555; }
+.laudo .small { font-size: 10px; }
+.laudo .tag { display: inline-block; border: 1px solid #14181f; padding: 1px 6px; font-size: 10px; font-weight: 600; }
+
+/* Modo de captura para PDF: largura fixa A4 */
+.laudo.pdf-mode .laudo-sheet { width: 703px; max-width: none; padding: 0; }
+.laudo.pdf-mode .tbl-wrap { overflow: visible; }
+.laudo.pdf-mode .pdf-block { padding-bottom: 2px; }
+.laudo.pdf-mode p { text-align: left; hyphens: none; }
+
+@media (max-width: 560px) {
+  .laudo:not(.pdf-mode) .laudo-sheet { padding: 18px 12px; }
+  .laudo:not(.pdf-mode) .kv { grid-template-columns: 1fr; }
+  .laudo:not(.pdf-mode) .foto-grid { grid-template-columns: 1fr; }
+  .laudo:not(.pdf-mode) .foto-card img { height: auto; aspect-ratio: 4/3; }
+  .laudo:not(.pdf-mode) .assin { grid-template-columns: 1fr; }
+}
+
+@page { size: A4; margin: 14mm 12mm 16mm; }
+@media print {
+  html, body { background: #fff !important; }
+  .no-print { display: none !important; }
+  .print-root { padding: 0 !important; margin: 0 !important; }
+  .laudo { font-size: 10.5pt; }
+  .laudo-sheet { max-width: none; padding: 0; }
+  .laudo .tbl-wrap { overflow: visible; }
+  .laudo [data-break='before'] { break-before: page; page-break-before: always; }
+  .laudo .avoid-break, .laudo .foto-card, .laudo tr, .laudo .destaque, .laudo .faixa { break-inside: avoid; page-break-inside: avoid; }
+  .laudo h2, .laudo h3 { break-after: avoid; page-break-after: avoid; }
+  .laudo thead { display: table-header-group; }
+  .laudo .foto-card img { height: 62mm; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
