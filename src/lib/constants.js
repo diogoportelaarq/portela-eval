@@ -1,8 +1,8 @@
 export const APP_VERSION = '1.0.0';
 
-export const RESPONSAVEL_PADRAO = 'Diogo Portela — Graduando em Arquitetura e Urbanismo | Consultor Imobiliário J. Tavares';
+export const RESPONSAVEL_PADRAO = 'Diogo Portela — Graduando em Arquitetura e Urbanismo | Consultor Imobiliário na J. Tavares';
 // Textos antigos de responsável que atribuíam um título que o autor ainda não tem: trocados ao abrir o registro.
-export const RESPONSAVEIS_ANTIGOS = ['Diogo Portela — Arquiteto / Consultor J. Tavares'];
+export const RESPONSAVEIS_ANTIGOS = ['Diogo Portela — Arquiteto / Consultor J. Tavares', 'Diogo Portela — Graduando em Arquitetura e Urbanismo | Consultor Imobiliário J. Tavares'];
 
 export const FINALIDADES = ['Captação', 'Estudo de Mercado', 'Avaliação Patrimonial'];
 
