@@ -52,10 +52,25 @@ export function resumo(rec) {
 }
 
 /** Busca por endereço ou condomínio (sem acento, sem pontuação). */
+const ABREV = { avenida: 'av', av: 'av', rua: 'r', r: 'r', estrada: 'estr', estr: 'estr', est: 'estr', senador: 'sen', sen: 'sen', presidente: 'pres', pres: 'pres', general: 'gen', gen: 'gen', doutor: 'dr', dr: 'dr', professor: 'prof', prof: 'prof', almirante: 'alm', alm: 'alm', deputado: 'dep', dep: 'dep', engenheiro: 'eng', eng: 'eng', praca: 'pc', pc: 'pc', alameda: 'al', al: 'al', travessa: 'tv', tv: 'tv', condominio: 'cond', cond: 'cond' };
+const VAZIAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'n', 'no', 'na', 'numero', 'apto', 'apartamento', 'ap', 'apt', 'unidade', 'un', 'bloco', 'bl', 'casa', 'lote', 'lt', 'sala', 'cobertura', 'cob']);
+const tokens = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter((w) => w && !VAZIAS.has(w)).map((w) => ABREV[w] || w);
+
+const casa = (q, w) => w === q || w.startsWith(q) || (q.length >= 3 && Object.keys(ABREV).some((k) => k.startsWith(q) && ABREV[k] === w));
+
+// Casa por palavras: cada palavra digitada precisa aparecer (inteira ou como início) no endereço/condomínio
+// do registro. "avenida senador danton" encontra "Av. Sen. Danton Jobim, 620".
 export function buscar(lista, termo, excetoId) {
   const t = norm(termo);
   if (t.length < 3) return [];
-  return lista.filter((r) => r.id !== excetoId && (norm(r.endereco).includes(t) || norm(r.edificio).includes(t) || (t.length >= 6 && t.includes(norm(r.endereco).slice(0, 12)) && norm(r.endereco).length >= 6)));
+  const qs = tokens(termo);
+  if (!qs.length) return [];
+  return lista.filter((r) => {
+    if (r.id === excetoId) return false;
+    const alvo = tokens(`${r.endereco || ''} ${r.edificio || ''} ${r.unidade || ''} ${r.bloco || ''} ${r.bairro || ''}`);
+    if (!alvo.length) return false;
+    return qs.every((q) => alvo.some((w) => casa(q, w)));
+  });
 }
 
 export const dataHora = (iso) => {

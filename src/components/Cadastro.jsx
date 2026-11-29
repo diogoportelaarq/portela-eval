@@ -34,7 +34,10 @@ function Linha({ r, onAbrir, onExcluir, atual, onConflito }) {
 /** Sugestões no campo de endereço: imóveis já cadastrados no mesmo endereço/condomínio. */
 export function SugestoesEndereco({ cadastro, termo, atualId, onAbrir }) {
   const achados = useMemo(() => buscar(cadastro, termo, atualId), [cadastro, termo, atualId]);
-  if (!achados.length) return null;
+  if (!achados.length) {
+    if (!cadastro.length && String(termo || '').trim().length >= 3) return <div className="sm:col-span-2 text-[12px] text-slate-500">O cadastro deste aparelho está vazio. Para ver imóveis já lançados, importe o backup (menu → Restaurar backup…) ou entre na nuvem.</div>;
+    return null;
+  }
   return (
     <div className="sm:col-span-2 rounded-xl border border-acc/40 bg-acc-soft/60 p-2.5">
       <div className="text-[12.5px] font-medium text-acc mb-2">{achados.length} imóvel(is) já cadastrado(s) neste endereço</div>
