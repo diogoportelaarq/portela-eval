@@ -100,10 +100,17 @@ const EstudoProprietario = forwardRef(function EstudoProprietario({ state, anali
               <div className="central"><div className="small" style={{ opacity: 0.8 }}>Aluguel: valor central</div><div style={{ fontSize: 18, fontWeight: 700 }}>{temLoc ? `${brl(L.res.valorArredondado)}/mês` : '—'}</div></div>
               <div><div className="small muted">Rentabilidade bruta</div><div style={{ fontSize: 14, fontWeight: 700 }}>{R?.linhas?.find((x) => x.id === 'aval') ? `${pct1(R.linhas.find((x) => x.id === 'aval').r)} ao ano` : '—'}</div></div>
             </div>
-            {state.cfg.graficoFipezap !== false && <GraficoSerie tipo="ambos" titulo="Como os preços anunciados evoluíram no Rio de Janeiro (R$/m²)" />}
             <p className="small">Valores obtidos pelo método comparativo da ABNT NBR 14.653, com {A.n} imóveis comparáveis de venda e {L.n} de locação, ajustados às diferenças de área, padrão e vagas. A faixa de ±{state.cfg.arbitrioPct}% em torno do valor central é a margem técnica admitida pela norma.</p>
           </section>
         </div>
+
+        {state.cfg.graficoFipezap !== false && (
+          <div className="pdf-block">
+            <section>
+              <GraficoSerie tipo="ambos" titulo="Como os preços anunciados evoluíram no Rio de Janeiro (R$/m²)" />
+            </section>
+          </div>
+        )}
 
         {(posV || posL) && (
           <div className="pdf-block">
