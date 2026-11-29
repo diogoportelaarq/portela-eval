@@ -4,6 +4,7 @@ import Laudo, { codigoDoc, ressalvas } from '../components/Laudo.jsx';
 import ParecerLocacao from '../components/ParecerLocacao.jsx';
 import EstudoProprietario, { ESTRATEGIA_PADRAO } from '../components/EstudoProprietario.jsx';
 import Anuncio from '../components/Anuncio.jsx';
+import { auditarFontes } from '../components/FichasAmostras.jsx';
 import { Card, Button, Field, TextArea, Modal, Segmented, cx } from '../components/ui.jsx';
 import { PADROES, ORIENTACOES, VISTAS, MODOS, modoEfetivo } from '../lib/constants.js';
 import { brl, fmt0, fmt2, pct1, num, money, ok, dataBR, calcRentab } from '../lib/calc.js';
@@ -88,20 +89,34 @@ export default function Step5({ state, set, analise: A, analiseLoc: L, avisar, s
   const [edit, setEdit] = useState(false);
   const texto = doc === 'locacao' ? resumoLocacao(state, L, A) : resumoWhatsApp(stateV, A);
   const im = state.imovel;
+  const aud = auditarFontes(doc === 'locacao' ? L.amostras : doc === 'venda' ? A.amostras : state.amostras);
+  const bloqueado = aud.exemplos.length > 0;
+  const removerExemplos = () => set((s) => ({ ...s, amostras: s.amostras.filter((x) => !(x.exemplo || /exemplo demonstrativo/i.test(x.fonte || ''))) }));
 
-  const nomeArq = `${doc === 'proprietario' ? 'Estudo_Proprietario' : doc === 'locacao' ? (modoEfetivo(im) === 'laudo' ? 'Parecer_Locacao' : 'Estudo_Locacao') : modoEfetivo(im) === 'laudo' ? 'Laudo' : 'Estudo_Venda'}_${(im.edificio || 'Imovel').replace(/[^\wÀ-ſ-]+/g, '_').slice(0, 40)}_${(im.dataVistoria || '').replace(/-/g, '')}.pdf`;
+  const nomeDe = (d) => `${d === 'proprietario' ? 'Estudo_Proprietario' : d === 'locacao' ? (modoEfetivo(im) === 'laudo' ? 'Parecer_Locacao' : 'Estudo_Locacao') : modoEfetivo(im) === 'laudo' ? 'Laudo' : 'Estudo_Venda'}_${(im.edificio || 'Imovel').replace(/[^\wÀ-ſ-]+/g, '_').slice(0, 40)}_${(im.dataVistoria || '').replace(/-/g, '')}.pdf`;
 
+  const gerarUm = async (d) => {
+    if (!laudoRef.current) return false;
+    const blob = await gerarPDF(laudoRef.current, { titulo: `PORTELA EVAL · ${codigoDoc(state)}${d === 'locacao' ? '-L' : d === 'proprietario' ? '-P' : ''} · ${im.edificio || ''}`, onProgress: (i, n) => setPdf({ i, n, d }) });
+    const r = await salvarArquivo(nomeDe(d), blob, 'application/pdf');
+    if (!r.ok) throw new Error(r.msg || 'Não foi possível salvar o PDF.');
+    return true;
+  };
   const baixarPDF = async () => {
-    if (!laudoRef.current) return;
+    setPdf({ i: 0, n: 1 });
+    try { await gerarUm(doc); avisar('PDF gerado.', 'ok', 5000); }
+    catch (e) { avisar(e.message && !/canvas|memory/i.test(e.message) ? e.message : 'Falha ao gerar o PDF neste aparelho. Tente com menos fotos ou pelo computador.', 'erro', 6000); console.error(e); }
+    setPdf(null);
+  };
+  const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+  const gerarVendaELocacao = async () => {
+    const volta = doc;
     setPdf({ i: 0, n: 1 });
     try {
-      const blob = await gerarPDF(laudoRef.current, { titulo: `PORTELA EVAL · ${codigoDoc(state)}${doc === 'locacao' ? '-L' : doc === 'proprietario' ? '-P' : ''} · ${im.edificio || ''}`, onProgress: (i, n) => setPdf({ i, n }) });
-      const r = await salvarArquivo(nomeArq, blob, 'application/pdf');
-      avisar(r.ok ? 'PDF gerado.' : r.msg || 'Não foi possível salvar o PDF.', r.ok ? 'ok' : 'aviso', 5000);
-    } catch (e) {
-      avisar('Falha ao gerar o PDF neste aparelho. Tente com menos fotos ou pelo computador.', 'erro', 6000);
-      console.error(e);
-    }
+      for (const d of ['venda', 'locacao']) { setDoc(d); await espera(900); await gerarUm(d); await espera(300); }
+      avisar('Dois PDFs gerados: venda e locação.', 'ok', 6000);
+    } catch (e) { avisar('Falha ao gerar os PDFs: ' + (e.message || e), 'erro', 6000); console.error(e); }
+    setDoc(volta);
     setPdf(null);
   };
 
@@ -117,12 +132,23 @@ export default function Step5({ state, set, analise: A, analiseLoc: L, avisar, s
         </Card>
         {doc === 'anuncio' && <Anuncio state={state} set={set} analise={A} analiseLoc={L} avisar={avisar} />}
         {doc !== 'anuncio' && <>
+        {bloqueado && (
+          <div className="rounded-xl border-2 border-red-600 bg-red-50 px-4 py-3 text-[13.5px] text-red-900">
+            <div className="font-semibold flex gap-2"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />Emissão bloqueada: {aud.exemplos.length} dado(s) de exemplo do aplicativo estão na amostra.</div>
+            <p className="mt-1">Esses dados são fictícios e vêm de fábrica para demonstrar o app. Remova-os e use apenas anúncios reais, com link e foto.</p>
+            <Button variant="danger" className="mt-2" onClick={removerExemplos}>Remover dados de exemplo</Button>
+          </div>
+        )}
+        {!bloqueado && (aud.semLink.length > 0 || aud.semFoto.length > 0 || aud.semData.length > 0) && (
+          <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-[13px] text-amber-900 flex gap-2"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /><span>Rastreabilidade incompleta: {[aud.semLink.length && `${aud.semLink.length} dado(s) sem link`, aud.semFoto.length && `${aud.semFoto.length} sem foto do anúncio`, aud.semData.length && `${aud.semData.length} sem data de acesso`].filter(Boolean).join(', ')}. Complete na Etapa 4 (editar o dado) para que o leitor possa conferir cada fonte.</span></div>
+        )}
         <Card>
           <div className="flex flex-col gap-2 pt-3">
-            <Button variant="primary" icon={pdf ? Loader2 : Printer} className={cx('h-12', pdf && '[&>svg]:animate-spin')} onClick={imprimir} disabled={!!pdf}>
-              {pdf ? `Gerando PDF… bloco ${pdf.i} de ${pdf.n}` : (doc === 'locacao' ? 'Imprimir / Salvar locação em PDF' : doc === 'proprietario' ? 'Imprimir / Salvar Estudo do Proprietário em PDF' : 'Imprimir / Salvar venda em PDF')}
+            <Button variant="primary" icon={pdf ? Loader2 : Printer} className={cx('h-12', pdf && '[&>svg]:animate-spin')} onClick={imprimir} disabled={!!pdf || bloqueado}>
+              {pdf ? `Gerando PDF${pdf.d ? (pdf.d === 'locacao' ? ' de locação' : pdf.d === 'venda' ? ' de venda' : '') : ''}… bloco ${pdf.i} de ${pdf.n}` : (doc === 'locacao' ? 'Imprimir / Salvar locação em PDF' : doc === 'proprietario' ? 'Imprimir / Salvar Estudo do Proprietário em PDF' : 'Imprimir / Salvar venda em PDF')}
             </Button>
-            {!emIframe && <Button icon={FileDown} onClick={baixarPDF} disabled={!!pdf}>Baixar PDF direto (sem diálogo de impressão)</Button>}
+            {!emIframe && <Button icon={FileDown} onClick={baixarPDF} disabled={!!pdf || bloqueado}>Baixar PDF direto (sem diálogo de impressão)</Button>}
+            {(doc === 'venda' || doc === 'locacao') && <Button icon={FileDown} onClick={gerarVendaELocacao} disabled={!!pdf || auditarFontes(A.amostras).exemplos.length > 0 || auditarFontes(L.amostras).exemplos.length > 0 || !ok(L.res.valorCentral)}>Baixar os dois PDFs: venda e locação</Button>}
             <Button variant="success" icon={MessageCircle} onClick={() => setWa(true)}>Copiar Resumo Técnico para WhatsApp (Gerência)</Button>
             <Button variant="primary" icon={Archive} className="h-12" onClick={abrirLancar}>{registroBase ? 'Lançar revisão no cadastro' : 'Lançar no cadastro e iniciar nova vistoria'}</Button>
             {state.historico?.length > 0 && <p className="text-[12px] text-slate-500">Histórico: {state.historico.length} registro(s), último em {dataHora(state.historico[state.historico.length - 1].em)} ({state.historico[state.historico.length - 1].tipo}).</p>}

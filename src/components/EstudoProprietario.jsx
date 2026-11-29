@@ -3,6 +3,7 @@ import { PADROES } from '../lib/constants.js';
 import { nomeMicro } from '../lib/catalogo.js';
 import { brl, fmt0, fmt2, pct1, num, money, ok, dataBR, calcRentab } from '../lib/calc.js';
 import { codigoDoc } from './Laudo.jsx';
+import GraficoSerie from './GraficoSerie.jsx';
 
 const v = (x, suf = '') => (x !== undefined && x !== null && String(x).trim() !== '' ? `${x}${suf}` : '—');
 const arred = (x, passo) => (ok(x) ? Math.floor(x / passo) * passo : NaN);
@@ -50,7 +51,7 @@ const EstudoProprietario = forwardRef(function EstudoProprietario({ state, anali
       <tbody>
         {conc(X).map((l) => (
           <tr key={l.s.id} style={mesmo(l.s) ? { background: '#fff7ed' } : undefined}>
-            <td>{l.s.edificio || '—'}{mesmo(l.s) ? ' (mesmo condomínio)' : ''}<div className="muted" style={{ fontSize: 8.5 }}>{nomeMicro(state.catalogo, l.s.micro) || l.s.bairro || ''} · {l.s.natureza === 'transacao' ? (loc ? 'locado' : 'vendido') : 'em oferta'}</div></td>
+            <td>{l.s.edificio || '—'}{mesmo(l.s) ? ' (mesmo condomínio)' : ''}<div className="muted" style={{ fontSize: 8.5 }}>{nomeMicro(state.catalogo, l.s.micro) || l.s.bairro || ''} · {l.s.natureza === 'transacao' ? (loc ? 'locado' : 'vendido') : 'em oferta'}{l.s.acessoEm ? ` · acesso em ${dataBR(l.s.acessoEm)}` : ''}</div>{/^https?:/i.test(l.s.fonte || '') && <div style={{ fontSize: 7.5, wordBreak: 'break-all', color: '#555' }}>{l.s.fonte}</div>}</td>
             <td className="n">{fmt0(num(l.s.area))}</td>
             <td className="n">{fmt0(money(l.s.valor))}</td>
             <td className="n">{loc ? fmt2(l.vb) : fmt0(l.vb)}</td>
@@ -99,6 +100,7 @@ const EstudoProprietario = forwardRef(function EstudoProprietario({ state, anali
               <div className="central"><div className="small" style={{ opacity: 0.8 }}>Aluguel: valor central</div><div style={{ fontSize: 18, fontWeight: 700 }}>{temLoc ? `${brl(L.res.valorArredondado)}/mês` : '—'}</div></div>
               <div><div className="small muted">Rentabilidade bruta</div><div style={{ fontSize: 14, fontWeight: 700 }}>{R?.linhas?.find((x) => x.id === 'aval') ? `${pct1(R.linhas.find((x) => x.id === 'aval').r)} ao ano` : '—'}</div></div>
             </div>
+            {state.cfg.graficoFipezap !== false && <GraficoSerie tipo="ambos" titulo="Como os preços anunciados evoluíram no Rio de Janeiro (R$/m²)" />}
             <p className="small">Valores obtidos pelo método comparativo da ABNT NBR 14.653, com {A.n} imóveis comparáveis de venda e {L.n} de locação, ajustados às diferenças de área, padrão e vagas. A faixa de ±{state.cfg.arbitrioPct}% em torno do valor central é a margem técnica admitida pela norma.</p>
           </section>
         </div>

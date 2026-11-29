@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { FolderOpen, Trash2, Search, History, Building2, Cloud, CloudOff, RefreshCw, AlertTriangle, LogIn } from 'lucide-react';
+import { FolderOpen, FileText, Trash2, Search, History, Building2, Cloud, CloudOff, RefreshCw, AlertTriangle, LogIn } from 'lucide-react';
 import { Modal, Button, Input, Field, Segmented, TextArea, cx } from './ui.jsx';
 import { TIPOS_REVISAO, dataHora, buscar } from '../lib/cadastro.js';
 import { fmt2, num } from '../lib/calc.js';
@@ -23,7 +23,8 @@ function Linha({ r, onAbrir, onExcluir, atual, onConflito }) {
         </div>
       </div>
       <div className="flex gap-2 mt-2">
-        {atual ? <span className="text-[12.5px] text-acc font-medium">Aberto agora</span> : <Button small icon={FolderOpen} onClick={() => onAbrir(r.id)}>Abrir para editar</Button>}
+        <Button small variant="primary" icon={FileText} onClick={() => onAbrir(r.id, 5)}>Gerar PDF</Button>
+        {atual ? <span className="text-[12.5px] text-acc font-medium self-center">Aberto agora</span> : <Button small icon={FolderOpen} onClick={() => onAbrir(r.id, 1)}>Editar</Button>}
         {r.conflito && onConflito && <Button small variant="warn" icon={AlertTriangle} onClick={() => onConflito(r)}>Resolver</Button>}
         {onExcluir && !atual && <Button small variant="danger" icon={Trash2} onClick={() => onExcluir(r)}>Excluir</Button>}
       </div>

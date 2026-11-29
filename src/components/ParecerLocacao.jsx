@@ -1,5 +1,8 @@
 import React, { forwardRef } from 'react';
 import Historico from './Historico.jsx';
+import Metodologia from './Metodologia.jsx';
+import GraficoSerie from './GraficoSerie.jsx';
+import FichasAmostras, { auditarFontes } from './FichasAmostras.jsx';
 import { MODOS, modoEfetivo, PADROES, ORIENTACOES, VISTAS } from '../lib/constants.js';
 import { nomeMicro, acharMicro } from '../lib/catalogo.js';
 import { brl, fmt0, fmt2, fmt3, pct1, num, money, ok, dataBR, extenso, semaforoCV, calcRentab } from '../lib/calc.js';
@@ -27,10 +30,12 @@ const ParecerLocacao = forwardRef(function ParecerLocacao({ state, analiseLoc: L
   const custoTotal = (ok(L.res.valorArredondado) ? L.res.valorArredondado : 0) + (ok(cond) ? cond : 0) + (ok(iptu) ? iptu : 0);
   const stateL = { ...state, amostras: L.amostras };
   const ress = ressalvas(stateL, L);
+  const aud = auditarFontes(L.amostras);
 
   return (
     <div ref={ref} className="laudo" id="laudo">
       <div className="laudo-sheet">
+        {aud.exemplos.length > 0 && <div className="pdf-block"><p style={{ background: '#fee2e2', border: '2px solid #b91c1c', color: '#7f1d1d', padding: '8px 10px', fontWeight: 700 }}>ATENÇÃO: este documento usa {aud.exemplos.length} dado(s) de exemplo do aplicativo, que não são anúncios reais. O resultado não tem validade e o documento não deve ser entregue a ninguém.</p></div>}
         <div className="pdf-block">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', borderBottom: '2px solid #14181f', paddingBottom: 8, marginBottom: 10, gap: 12 }}>
             <div>
@@ -85,6 +90,13 @@ const ParecerLocacao = forwardRef(function ParecerLocacao({ state, analiseLoc: L
           </section>
         </div>
 
+        <Metodologia A={L} area={area} loc cfg={cfg} tipologia={im.tipologia} bairro={im.bairro || 'na região'} />
+        {cfg.graficoFipezap !== false && (
+          <div className="pdf-block">
+            <h3>Evolução dos aluguéis anunciados no Rio de Janeiro</h3>
+            <GraficoSerie tipo="locacao" />
+          </div>
+        )}
         {chunk(L.aprovadas, 18).map((grupo, gi) => (
           <div className="pdf-block" key={gi}>
             {gi === 0 && <h2>2. DADOS DE LOCAÇÃO AUDITADOS E MEMÓRIA DE CÁLCULO</h2>}
@@ -125,7 +137,8 @@ const ParecerLocacao = forwardRef(function ParecerLocacao({ state, analiseLoc: L
             <h3 style={{ marginTop: 8 }}>Fundamentação (NBR 14.653-2, tratamento por fatores): {L.fund.label}, {L.fund.pts} pontos</h3>
             <ul style={{ margin: 0, paddingLeft: 18 }} className="small">{L.fund.itens.map((it) => <li key={it.n}>Item {it.n}, {it.nome.toLowerCase()}: <b>{it.grau ? 'Grau ' + ['', 'I', 'II', 'III'][it.grau] : 'não atendido'}</b>. {it.obs}</li>)}</ul>
             <h3 style={{ marginTop: 8 }}>Fontes</h3>
-            <ul style={{ margin: 0, paddingLeft: 18 }} className="small">{L.aprovadas.map((l) => <li key={l.s.id} style={{ wordBreak: 'break-all' }}>{idxDe(l.s.id)} — {v(l.s.fonte)}{l.s.obs ? ` · ${l.s.obs}` : ''}</li>)}</ul>
+            <ul style={{ margin: 0, paddingLeft: 18 }} className="small">{L.aprovadas.map((l) => <li key={l.s.id} style={{ wordBreak: 'break-all' }}>{idxDe(l.s.id)} — {v(l.s.fonte)}{l.s.acessoEm ? ` · acesso em ${dataBR(l.s.acessoEm)}` : ''}</li>)}</ul>
+            <p className="small muted" style={{ marginTop: 4 }}>Foto e dados de cada anúncio: ver anexo de fichas dos dados de locação.</p>
           </section>
         </div>
 
@@ -173,17 +186,18 @@ const ParecerLocacao = forwardRef(function ParecerLocacao({ state, analiseLoc: L
 
         {state.fotos.length > 0 && chunk(state.fotos, 2).map((par, ri) => (
           <div className="pdf-block" key={'ph' + ri} data-break={ri === 0 ? 'before' : undefined}>
-            {ri === 0 && <h2>ANEXO — RELATÓRIO FOTOGRÁFICO</h2>}
+            {ri === 0 && <><h2>{state.imovel.fotosAutoria ? 'ANEXO I — RELATÓRIO FOTOGRÁFICO' : 'ANEXO I — RELATÓRIO FOTOGRÁFICO VISTORIADO'}</h2>{state.imovel.fotosAutoria && <p className="small">Autoria das fotos: {state.imovel.fotosAutoria}.</p>}</>}
             <div className="foto-grid" style={{ marginBottom: 10 }}>
               {par.map((f, j) => (
                 <figure className="foto-card" key={f.id} style={{ margin: 0 }}>
                   <img src={f.data} alt={f.legenda || f.categoria} />
-                  <figcaption className="small" style={{ marginTop: 4 }}><b>Foto {String(ri * 2 + j + 1).padStart(2, '0')}</b> — {f.categoria}{f.legenda ? <><br />{f.legenda}</> : null}</figcaption>
+                  <figcaption className="small" style={{ marginTop: 4 }}><b>Foto {String(ri * 2 + j + 1).padStart(2, '0')}</b>{[f.legenda, !f.legenda && f.categoria].filter(Boolean).length ? ' — ' : ''}{f.legenda || f.categoria}{f.legenda && f.categoria ? <span className="muted"> ({f.categoria})</span> : null}</figcaption>
                 </figure>
               ))}
             </div>
           </div>
         ))}
+        <FichasAmostras titulo={`ANEXO ${state.fotos.length ? 'II' : 'I'} — FICHAS DOS DADOS DE LOCAÇÃO`} linhas={L.aprovadas} idxDe={idxDe} usadosIds={usadosIds} loc catalogo={state.catalogo} />
       </div>
     </div>
   );

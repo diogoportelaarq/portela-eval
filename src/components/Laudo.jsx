@@ -1,5 +1,8 @@
 import React, { forwardRef } from 'react';
 import Historico from './Historico.jsx';
+import Metodologia from './Metodologia.jsx';
+import GraficoSerie from './GraficoSerie.jsx';
+import FichasAmostras, { auditarFontes } from './FichasAmostras.jsx';
 import { MODOS, modoEfetivo, PADROES, ORIENTACOES, VISTAS, CHECKLIST, TIPOS_VAGA } from '../lib/constants.js';
 import { nomeMicro, acharMicro } from '../lib/catalogo.js';
 import { brl, fmt0, fmt2, fmt3, pct1, num, money, ok, dataBR, extenso, semaforoCV } from '../lib/calc.js';
@@ -50,10 +53,12 @@ const Laudo = forwardRef(function Laudo({ state, analise: A }, ref) {
   const idxDe = (id) => String(state.amostras.findIndex((x) => x.id === id) + 1).padStart(2, '0');
   const linhasTab = A.aprovadas;
   const cfg = state.cfg;
+  const aud = auditarFontes(state.amostras);
 
   return (
     <div ref={ref} className="laudo" id="laudo">
       <div className="laudo-sheet">
+        {aud.exemplos.length > 0 && <div className="pdf-block"><p style={{ background: '#fee2e2', border: '2px solid #b91c1c', color: '#7f1d1d', padding: '8px 10px', fontWeight: 700 }}>ATENÇÃO: este documento usa {aud.exemplos.length} dado(s) de exemplo do aplicativo, que não são anúncios reais. O resultado não tem validade e o documento não deve ser entregue a ninguém.</p></div>}
         {/* CABEÇALHO */}
         <div className="pdf-block">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', borderBottom: '2px solid #14181f', paddingBottom: 8, marginBottom: 10, gap: 12 }}>
@@ -112,6 +117,7 @@ const Laudo = forwardRef(function Laudo({ state, analise: A }, ref) {
             <p>Adotou-se o <b>Método Comparativo Direto de Dados de Mercado</b>, que identifica o valor de mercado do bem por meio de tratamento técnico dos atributos de elementos comparáveis, constituintes da amostra. Os dados foram tratados por <b>fatores de homogeneização</b> aplicados de forma multiplicativa ao valor unitário bruto (R$/m² de área privativa): VU<sub>hom</sub> = VU<sub>bruto</sub> × F<sub>of</sub> × F<sub>pc</sub> × F<sub>av</sub> × F<sub>vg</sub>{cfg.fatorArea ? <> × F<sub>ar</sub></> : null}, em que F<sub>of</sub> é o fator oferta ({fmt2(num(cfg.fOferta))} para ofertas e 1,00 para transações), F<sub>pc</sub> o fator padrão/conservação (escala de 5 níveis), F<sub>av</sub> {cfg.usarVistaOrient === false ? 'o fator andar (vista e insolação não aplicadas por não serem verificáveis nos dados de mercado; ficam registradas apenas para o avaliando)' : 'o fator andar/vista/insolação'} e F<sub>vg</sub> o fator vagas de garagem (limitadas a {num(cfg.vagaTeto) || '—'} vagas){cfg.fatorArea ? <>, e F<sub>ar</sub> o fator área, (A<sub>elemento</sub> ÷ A<sub>avaliando</sub>)<sup>n</sup>, com n = 1/8 para diferenças de até 30% e 1/4 acima (Abunahman), que corrige a queda do R$/m² com o aumento da área</> : null}; os fatores estão em forma de razão entre o coeficiente do avaliando e o do elemento.</p>
           </section>
         </div>
+        <Metodologia A={A} area={area} loc={false} cfg={cfg} tipologia={im.tipologia} bairro={im.bairro || 'na região'} />
         <div className="pdf-block">
           <section>
             <p><b>Auditoria amostral.</b> Cada dado coletado permaneceu em quarentena até conferência individual de três requisitos: (i) fonte/registro verificado; (ii) área privativa real confirmada, sem somar vagas ou varandas não averbadas; (iii) tipologia compatível e padrão confirmado. Foram aplicados detectores automáticos de anúncios duplicados (mesmo edifício, área ±2 m² e mesmo andar ou valor ±5%), de erro de digitação (valor unitário acima de 1,5× ou abaixo de 0,5× a mediana) e de incompatibilidade tipológica. Somente dados aprovados integram o cálculo.</p>
@@ -145,7 +151,7 @@ const Laudo = forwardRef(function Laudo({ state, analise: A }, ref) {
             <table>
               <tbody>
                 {CHECKLIST.map((c) => (
-                  <tr key={c.id}><td>{c.label}</td><td style={{ width: 90, textAlign: 'center', fontWeight: 600 }}>{im.checklist?.[c.id] ? '✔ Atende' : '✘ Não atende'}</td></tr>
+                  <tr key={c.id}><td>{c.label}</td><td style={{ width: 90, textAlign: 'center', fontWeight: 600 }}>{im.checklist?.[c.id] ? '✔ Atende' : 'Não verificado'}</td></tr>
                 ))}
               </tbody>
             </table>
@@ -163,12 +169,18 @@ const Laudo = forwardRef(function Laudo({ state, analise: A }, ref) {
             {state.mercado.obs && <p style={{ whiteSpace: 'pre-wrap' }}>{state.mercado.obs}</p>}
           </section>
         </div>
+        {cfg.graficoFipezap !== false && (
+          <div className="pdf-block">
+            <h3>Evolução dos preços anunciados no Rio de Janeiro</h3>
+            <GraficoSerie tipo="venda" />
+          </div>
+        )}
 
         {/* 4. PLANILHA DE DADOS */}
         {chunk(linhasTab, 18).length === 0 ? (
-          <div className="pdf-block" data-break="before"><section><h2>4. PLANILHA DE DADOS DE MERCADO AUDITADOS E MEMÓRIA DE CÁLCULO</h2><p>Nenhum dado aprovado na amostra.</p></section></div>
+          <div className="pdf-block"><section><h2>4. PLANILHA DE DADOS DE MERCADO AUDITADOS E MEMÓRIA DE CÁLCULO</h2><p>Nenhum dado aprovado na amostra.</p></section></div>
         ) : chunk(linhasTab, 18).map((grupo, gi) => (
-          <div className="pdf-block" key={gi} data-break={gi === 0 ? 'before' : undefined}>
+          <div className="pdf-block" key={gi}>
             {gi === 0 && <h2>4. PLANILHA DE DADOS DE MERCADO AUDITADOS E MEMÓRIA DE CÁLCULO</h2>}
             <div className="tbl-wrap">
               <table style={{ minWidth: 640 }}>
@@ -215,12 +227,13 @@ const Laudo = forwardRef(function Laudo({ state, analise: A }, ref) {
           </table>
           <p className="small muted" style={{ marginTop: 4 }}>Faixas de CV (critério de leitura adotado, não normativo): até 15% homogênea; 15–25% moderada; acima de 25% elevada.</p>
         </div>
-        {linhasTab.length > 0 && chunk(linhasTab, 22).map((grupo, gi) => (
-          <div className="pdf-block" key={'f' + gi}>
-            {gi === 0 && <h3>Fontes dos dados utilizados</h3>}
-            <table><tbody>{grupo.map((l) => <tr key={l.s.id}><td style={{ width: 28 }} className="n">{idxDe(l.s.id)}</td><td style={{ wordBreak: 'break-all' }}>{l.s.fonte || '—'}{l.s.vistoriado ? ' · vistoriado pelo avaliador' : ''}{l.s.obs ? ` · ${l.s.obs}` : ''}</td></tr>)}</tbody></table>
+        {linhasTab.length > 0 && (
+          <div className="pdf-block">
+            <h3>Fontes dos dados utilizados</h3>
+            <table><tbody>{linhasTab.map((l) => <tr key={l.s.id}><td style={{ width: 28 }} className="n">{idxDe(l.s.id)}</td><td style={{ wordBreak: 'break-all' }}>{l.s.fonte || '—'}{l.s.acessoEm ? ` · acesso em ${dataBR(l.s.acessoEm)}` : ''}</td></tr>)}</tbody></table>
+            <p className="small muted" style={{ marginTop: 4 }}>Foto e dados de cada anúncio: ver Anexo II — Fichas dos dados de mercado.</p>
           </div>
-        ))}
+        )}
 
         {/* 5. ESPECIFICAÇÃO */}
         <div className="pdf-block">
@@ -274,20 +287,21 @@ const Laudo = forwardRef(function Laudo({ state, analise: A }, ref) {
         {/* ANEXO I — FOTOS */}
         {state.fotos.length > 0 && chunk(state.fotos, 2).map((par, ri) => (
           <div className="pdf-block" key={'ph' + ri} data-break={ri === 0 ? 'before' : undefined}>
-            {ri === 0 && <h2>ANEXO I — RELATÓRIO FOTOGRÁFICO VISTORIADO</h2>}
+            {ri === 0 && <><h2>{state.imovel.fotosAutoria ? 'ANEXO I — RELATÓRIO FOTOGRÁFICO' : 'ANEXO I — RELATÓRIO FOTOGRÁFICO VISTORIADO'}</h2>{state.imovel.fotosAutoria && <p className="small">Autoria das fotos: {state.imovel.fotosAutoria}.</p>}</>}
             <div className="foto-grid" style={{ marginBottom: 10 }}>
               {par.map((f, j) => {
                 const n = ri * 2 + j + 1;
                 return (
                   <figure className="foto-card" key={f.id} style={{ margin: 0 }}>
                     <img src={f.data} alt={f.legenda || f.categoria} />
-                    <figcaption className="small" style={{ marginTop: 4 }}><b>Foto {String(n).padStart(2, '0')}</b> — {f.categoria}{f.legenda ? <><br />{f.legenda}</> : null}</figcaption>
+                    <figcaption className="small" style={{ marginTop: 4 }}><b>Foto {String(n).padStart(2, '0')}</b>{[f.legenda, !f.legenda && f.categoria].filter(Boolean).length ? ' — ' : ''}{f.legenda || f.categoria}{f.legenda && f.categoria ? <span className="muted"> ({f.categoria})</span> : null}</figcaption>
                   </figure>
                 );
               })}
             </div>
           </div>
         ))}
+        <FichasAmostras titulo={`ANEXO ${state.fotos.length ? 'II' : 'I'} — FICHAS DOS DADOS DE MERCADO`} linhas={linhasTab} idxDe={idxDe} usadosIds={usadosIds} loc={false} catalogo={state.catalogo} />
       </div>
     </div>
   );

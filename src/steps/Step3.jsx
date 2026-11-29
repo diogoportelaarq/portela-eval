@@ -4,12 +4,13 @@ import { Card, Button, Select, Input } from '../components/ui.jsx';
 import { CATEGORIAS_FOTO } from '../lib/constants.js';
 import { comprimirImagem } from '../lib/image.js';
 import { uid } from '../lib/exemplos.js';
+import { legendaDoArquivo, categoriaDoTexto } from '../lib/fotoNome.js';
 
 export default function Step3({ state, set, addFotos, delFoto, avisar, setConfirmar }) {
   const camRef = useRef();
   const galRef = useRef();
   const [proc, setProc] = useState(null);
-  const [catPadrao, setCatPadrao] = useState(CATEGORIAS_FOTO[0]);
+  const [catPadrao, setCatPadrao] = useState('auto');
 
   const processar = async (files) => {
     const lista = [...(files || [])].filter((f) => f.type.startsWith('image/') || /\.(heic|heif|jpe?g|png|webp)$/i.test(f.name));
@@ -20,7 +21,9 @@ export default function Step3({ state, set, addFotos, delFoto, avisar, setConfir
       setProc({ i: i + 1, n: lista.length });
       try {
         const r = await comprimirImagem(lista[i]);
-        novas.push({ id: uid(), data: r.data, w: r.w, h: r.h, bytes: r.bytes, categoria: catPadrao, legenda: '' });
+        const legenda = legendaDoArquivo(lista[i].name);
+        const categoria = catPadrao === 'auto' ? categoriaDoTexto(legenda) : catPadrao === 'nenhuma' ? '' : catPadrao;
+        novas.push({ id: uid(), data: r.data, w: r.w, h: r.h, bytes: r.bytes, categoria, legenda });
       } catch {
         falhas++;
       }
@@ -51,12 +54,23 @@ export default function Step3({ state, set, addFotos, delFoto, avisar, setConfir
         <input ref={galRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { processar(e.target.files); e.target.value = ''; }} />
         <div className="mt-3 flex flex-col gap-1">
           <span className="text-[12.5px] font-medium text-slate-600">Categoria aplicada às próximas fotos</span>
-          <Select value={catPadrao} onChange={setCatPadrao} options={CATEGORIAS_FOTO} />
+          <Select value={catPadrao} onChange={setCatPadrao} options={[{ id: 'auto', label: 'Automática, pelo nome do arquivo' }, { id: 'nenhuma', label: 'Sem categoria (só número e legenda)' }, ...CATEGORIAS_FOTO.map((c) => ({ id: c, label: c }))]} />
+          <span className="text-[12px] text-slate-500">No modo automático, o nome do arquivo vira a legenda (ex.: "09 - Cozinha - ilha.jpg" vira "Cozinha - ilha", categoria Cozinha). Nomes de câmera como IMG_1234 ficam sem legenda.</span>
+        </div>
+        <div className="mt-3 flex flex-col gap-1">
+          <span className="text-[12.5px] font-medium text-slate-600">Autoria das fotos</span>
+          <Input value={state.imovel.fotosAutoria || ''} onChange={(v) => set((s) => ({ ...s, imovel: { ...s.imovel, fotosAutoria: v } }))} placeholder="Em branco = fotos tiradas na vistoria. Ex.: fotos cedidas pelo proprietário" />
         </div>
         {proc && (
           <div className="mt-3 flex items-center gap-2 text-[13.5px] text-acc"><Loader2 className="w-4 h-4 animate-spin" />Processando foto {proc.i} de {proc.n}…</div>
         )}
         <p className="text-[12px] text-slate-500 mt-3 tabnum">{state.fotos.length} foto(s) · {mb.toFixed(1)} MB armazenados</p>
+        {state.fotos.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button small onClick={() => set((s) => ({ ...s, fotos: s.fotos.map((f) => ({ ...f, categoria: categoriaDoTexto(f.legenda) })) }))}>Recategorizar pelas legendas</Button>
+            <Button small onClick={() => set((s) => ({ ...s, fotos: s.fotos.map((f) => ({ ...f, categoria: '' })) }))}>Deixar só número e legenda</Button>
+          </div>
+        )}
       </Card>
 
       {state.fotos.length === 0 ? (
@@ -74,7 +88,7 @@ export default function Step3({ state, set, addFotos, delFoto, avisar, setConfir
                 <span className="absolute top-2 left-2 bg-ink/85 text-white font-mono text-[12px] px-2 py-0.5 rounded">Foto {String(i + 1).padStart(2, '0')}</span>
               </div>
               <div className="p-3 flex flex-col gap-2">
-                <Select value={f.categoria} onChange={(v) => upd(f.id, 'categoria', v)} options={CATEGORIAS_FOTO} aria-label="Categoria do ambiente" />
+                <Select value={f.categoria} onChange={(v) => upd(f.id, 'categoria', v)} options={CATEGORIAS_FOTO} placeholder="Sem categoria" aria-label="Categoria do ambiente" />
                 <Input value={f.legenda} onChange={(v) => upd(f.id, 'legenda', v)} placeholder="Legenda técnica (ex.: Vista livre orientação Sudeste)" aria-label="Legenda técnica" />
                 <div className="flex gap-2">
                   <Button small icon={ArrowUp} aria-label="Mover para cima" disabled={i === 0} onClick={() => mover(i, -1)} className="flex-1" />

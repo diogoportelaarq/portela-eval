@@ -284,9 +284,9 @@ export default function App() {
     setRegistroBase(null);
     setLancarOpen(false);
     setEtapa(1);
-    avisar(msg + ' Formulário limpo.', tom, tom === 'ok' ? 4500 : 8000);
+    avisar(msg + ' Formulário limpo. Para gerar o PDF de novo: menu ⋮ → Cadastro → Gerar PDF.', tom, tom === 'ok' ? 6500 : 8000);
   };
-  const carregarRegistro = async (id) => {
+  const carregarRegistro = async (id, destino = 1) => {
     let rec = await cadGet(id);
     const item = cadastro.find((c) => c.id === id);
     if (sessao && online() && item?.naNuvem) {
@@ -309,8 +309,8 @@ export default function App() {
     setRegistroBase(rec);
     setCadOpen(false);
     setConfirmar(null);
-    setEtapa(1);
-    avisar(rec._nuvem?.conflito ? 'Atenção: este imóvel tem conflito com a versão da nuvem. Resolva no Cadastro.' : 'Imóvel carregado. Ao terminar, lance a revisão na Etapa 5.', rec._nuvem?.conflito ? 'aviso' : 'ok', 5000);
+    setEtapa(destino);
+    avisar(rec._nuvem?.conflito ? 'Atenção: este imóvel tem conflito com a versão da nuvem. Resolva no Cadastro.' : destino === 5 ? 'Imóvel carregado. Escolha o documento e gere o PDF; não é preciso editar nada.' : 'Imóvel carregado. Ao terminar, lance a revisão na Etapa 5.', rec._nuvem?.conflito ? 'aviso' : 'ok', 5000);
   };
   const resolverConflito = async (id, lado) => {
     const rec = await cadGet(id);
@@ -324,10 +324,11 @@ export default function App() {
     setConfirmar(null);
     await recarregarCadastro();
   };
-  const abrirRegistro = (id) => {
+  const abrirRegistro = (id, destino = 1) => {
+    if (registroBase && state.id === id) { setCadOpen(false); setEtapa(destino); return; }
     const temMudanca = emAndamento(state) && (!registroBase || diferencas(registroBase, state).length > 0);
-    if (temMudanca) setConfirmar({ titulo: 'Abrir outro imóvel', texto: registroBase ? 'O imóvel aberto tem mudanças que ainda não foram lançadas no cadastro. Elas serão perdidas.' : 'A vistoria em andamento ainda não foi lançada no cadastro e será perdida. Lance antes, ou exporte um backup.', rotulo: 'Abrir mesmo assim', variant: 'danger', acao: () => carregarRegistro(id) });
-    else carregarRegistro(id);
+    if (temMudanca) setConfirmar({ titulo: 'Abrir outro imóvel', texto: registroBase ? 'O imóvel aberto tem mudanças que ainda não foram lançadas no cadastro. Elas serão perdidas.' : 'A vistoria em andamento ainda não foi lançada no cadastro e será perdida. Lance antes, ou exporte um backup.', rotulo: 'Abrir mesmo assim', variant: 'danger', acao: () => carregarRegistro(id, destino) });
+    else carregarRegistro(id, destino);
   };
   const excluirRegistro = (r) => setConfirmar({ titulo: 'Excluir do cadastro', texto: `Exclui definitivamente ${r.edificio || r.endereco || 'este imóvel'}${r.unidade ? ' · ' + r.unidade : ''} do cadastro${sessao ? ' (no aparelho e na nuvem, onde fica arquivado e pode ser recuperado pelo administrador)' : ' deste aparelho'}, com fotos, amostras e histórico.`, rotulo: 'Excluir', variant: 'danger', acao: async () => { await cadDel(r.id); if (sessao && r.naNuvem) { try { await excluirNuvem(r.id); } catch (e) { avisar('Excluído do aparelho, mas falhou na nuvem: ' + (e.message || e), 'aviso', 6000); } } await recarregarCadastro(); setConfirmar(null); avisar('Registro excluído.'); } });
 

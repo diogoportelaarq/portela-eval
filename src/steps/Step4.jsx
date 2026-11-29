@@ -4,6 +4,7 @@ import { Card, Button, Badge, Modal, Field, Input, Select, Segmented, Toggle, St
 import { TIPOLOGIAS, VISTAS, ORIENTACOES, PADROES, DESEMPENHO, LIQUIDEZ } from '../lib/constants.js';
 import { brl, fmt0, fmt2, fmt3, pct1, num, money, ok, parseBR, semaforoCV, vuBruto, fatores, calcRentab } from '../lib/calc.js';
 import { novaAmostra } from '../lib/exemplos.js';
+import { comprimirImagem } from '../lib/image.js';
 import { nomeMicro, norm, microPorNome } from '../lib/catalogo.js';
 import { SeletorLocal } from '../components/Localizacao.jsx';
 import { MapPinned, Target, Coins } from 'lucide-react';
@@ -340,6 +341,7 @@ function Parametros({ state, set }) {
         <Field label="Vagas: teto" hint="Acima disso não soma valor"><NumIn v={c.vagaTeto} on={(v) => setC('vagaTeto', v)} /></Field>
         <Field label="Campo de arbítrio ± %" hint="NBR 14.653-2: 15%"><Input value="15" onChange={() => {}} disabled /></Field>
       </div>
+      <Toggle on={c.graficoFipezap !== false} onChange={(v) => setC('graficoFipezap', v)} label="Gráfico de evolução de preços (FipeZAP)" desc="Inclui nos documentos a série oficial do Índice FipeZAP para o município do Rio de Janeiro, com fonte e data de acesso." />
       <Toggle on={c.usarVistaOrient !== false} onChange={(v) => setC('usarVistaOrient', v)} label="Fatores de vista e insolação" desc="Desligue quando a vista e a orientação dos dados de mercado não puderem ser verificadas. A vista e a orientação do avaliando continuam registradas no laudo." />
       <Toggle on={!!c.fatorArea} onChange={(v) => setC('fatorArea', v)} label="Fator área (Far)" desc="Recomendado para casas e amostras com áreas muito diferentes. Far = (área elemento ÷ área avaliando)^n, n = 1/8 até 30% de diferença e 1/4 acima." />
       <div>
@@ -392,7 +394,15 @@ function EditarModal({ amostra, onClose, onSave, state }) {
         <Field label="Padrão (1 a 5)" className="col-span-2"><Segmented small value={a.padrao} onChange={(v) => up('padrao', v)} options={PADROES.map((p) => ({ id: String(p.n), label: `${p.n} · ${p.nome.split(' /')[0]}` }))} /></Field>
         <Field label="Vista"><Select value={a.vista} onChange={(v) => up('vista', v)} options={VISTAS.map((v) => ({ id: v.id, label: v.curto }))} placeholder="Não informada" /></Field>
         <Field label="Orientação"><Select value={a.orientacao} onChange={(v) => up('orientacao', v)} options={ORIENTACOES.map((v) => ({ id: v.id, label: v.curto }))} placeholder="Não informada" /></Field>
-        <Field label="Fonte / Link / Registro" className="col-span-2"><Input value={a.fonte} onChange={(v) => up('fonte', v)} placeholder="https://… ou corretor/telefone" /></Field>
+        <Field label="Fonte / Link do anúncio" className="col-span-2" hint="Cole o endereço completo do anúncio (https://…). Sem link, o dado não pode ser conferido por quem lê o estudo."><Input value={a.fonte} onChange={(v) => setA((x) => ({ ...x, fonte: v, acessoEm: x.acessoEm || (/^https?:\/\//i.test(v) ? new Date().toISOString().slice(0, 10) : x.acessoEm) }))} placeholder="https://…" /></Field>
+        <Field label="Data de acesso ao anúncio"><Input type="date" value={a.acessoEm || ''} onChange={(v) => up('acessoEm', v)} /></Field>
+        <Field label="Foto do anúncio" hint="Print ou foto principal do anúncio">
+          <div className="flex items-center gap-2">
+            {a.foto && <img src={a.foto} alt="" className="w-16 h-12 object-cover rounded border border-line" />}
+            <label className="inline-flex items-center h-11 px-3 rounded-lg border border-line text-[13.5px] font-medium cursor-pointer">{a.foto ? 'Trocar' : 'Anexar'}<input type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files[0]; if (!f) return; try { const r = await comprimirImagem(f, { max: 900, qualidade: 0.72 }); up('foto', r.data); } catch { /* formato não suportado */ } }} /></label>
+            {a.foto && <button type="button" className="text-[13px] text-red-700" onClick={() => up('foto', '')}>Remover</button>}
+          </div>
+        </Field>
         <div className="col-span-2"><Toggle on={a.vistoriado} onChange={(v) => up('vistoriado', v)} label="Elemento vistoriado/fotografado pelo avaliador" desc="Requisito do Grau III no item 3 (identificação dos dados)" /></div>
         <Field label="Observações" className="col-span-2"><Input value={a.obs} onChange={(v) => up('obs', v)} /></Field>
       </div>
@@ -428,7 +438,9 @@ function ConferirModal({ linha, idx, onClose, updAmostra, avisar, im }) {
         <div className="font-semibold text-[14.5px]">{s.edificio}</div>
         <div className="text-slate-600">{s.tipo} · {fmt2(num(s.area))} m² · {brl(money(s.valor))} · {fmt0(linha.vb)} R$/m²</div>
         <div className="text-slate-600">Andar {s.andar || '—'} · {s.vagas || 0} vaga(s) · padrão {s.padrao || '—'} · {s.natureza === 'transacao' ? 'transação' : 'oferta'}</div>
-        <div className="text-slate-600 break-all">Fonte: {fonteLink ? <a href={fonteLink} target="_blank" rel="noopener noreferrer" className="text-acc underline">{s.fonte}</a> : s.fonte || '—'}</div>
+        <div className="text-slate-600 break-all">Fonte: {fonteLink ? <a href={fonteLink} target="_blank" rel="noopener noreferrer" className="text-acc underline">{s.fonte}</a> : s.fonte || '—'}{s.acessoEm ? ` · acesso em ${s.acessoEm.split('-').reverse().join('/')}` : ''}</div>
+        {s.foto && <img src={s.foto} alt="Foto do anúncio" className="mt-2 w-full max-w-xs rounded border border-line" />}
+        {(!fonteLink || !s.foto) && <div className="mt-2 text-[12.5px] text-amber-800">{!fonteLink ? 'Falta o link do anúncio. ' : ''}{!s.foto ? 'Falta a foto do anúncio.' : ''} Edite o dado para completar.</div>}
       </div>
       {linha.alertas.length > 0 && (
         <ul className="mt-3 flex flex-col gap-1.5">
